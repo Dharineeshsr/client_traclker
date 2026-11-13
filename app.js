@@ -170,6 +170,8 @@
 
   let state = loadState();
   let draftClients = [];
+  let adminDraftClients = [];
+  let editingReportDraft = null;
 
   // DOM Elements
   const el = {
@@ -228,7 +230,24 @@
     facultyFormError: document.getElementById("faculty-form-error"),
     facultyHistoryList: document.getElementById("faculty-history-list"),
     facultyNavBtns: document.querySelectorAll("[data-faculty-panel-target]"),
-    facultyPanels: document.querySelectorAll(".faculty-panel")
+    facultyPanels: document.querySelectorAll(".faculty-panel"),
+    adminNavBtns: document.querySelectorAll("[data-admin-panel-target]"),
+    adminPanels: document.querySelectorAll(".admin-panel"),
+    adminReportDate: document.getElementById("admin-report-date"),
+    adminChecklistForm: document.getElementById("admin-checklist-form"),
+    adminClientActivitiesList: document.getElementById("admin-client-activities-list"),
+    adminCalendarTableList: document.getElementById("admin-calendar-table-list"),
+    adminGrievanceTableList: document.getElementById("admin-grievance-table-list"),
+    adminFormError: document.getElementById("admin-form-error"),
+    adminMyHistoryList: document.getElementById("admin-my-history-list"),
+    adminEditModal: document.getElementById("admin-edit-modal"),
+    adminEditModalSubtitle: document.getElementById("admin-edit-modal-subtitle"),
+    adminEditModalClose: document.getElementById("admin-edit-modal-close"),
+    adminEditSubmissionForm: document.getElementById("admin-edit-submission-form"),
+    adminEditReportId: document.getElementById("admin-edit-report-id"),
+    adminEditClientsContainer: document.getElementById("admin-edit-clients-container"),
+    adminEditError: document.getElementById("admin-edit-error"),
+    adminEditCancelBtn: document.getElementById("admin-edit-cancel-btn")
   };
 
   function escapeHtml(value) {
@@ -466,23 +485,37 @@
   }
 
   // ---- ADMIN VIEW ----
-  function setAdminVisibleSection(target) {
-    const isNone = !target || target === "none";
-    if (el.adminSectionDropdown) {
-      el.adminSectionDropdown.value = isNone ? "none" : target;
+  function setAdminActivePanel(panelId) {
+    if (el.adminPanels) {
+      el.adminPanels.forEach((p) => {
+        p.classList.toggle("hidden", p.id !== panelId);
+      });
     }
-    el.clientsTab.classList.toggle("hidden", isNone || target !== "clients-tab");
-    el.reportsTab.classList.toggle("hidden", isNone || target !== "reports-tab");
-    el.facultiesTab.classList.toggle("hidden", isNone || target !== "faculties-tab");
-    el.sheetTab.classList.toggle("hidden", isNone || target !== "sheet-tab");
-    if (target === "clients-tab") {
+    if (el.adminNavBtns) {
+      el.adminNavBtns.forEach((btn) => {
+        const target = btn.getAttribute("data-admin-panel-target");
+        btn.classList.toggle("active", target === panelId);
+      });
+    }
+    if (panelId === "admin-clients-panel") {
       renderClientsManageTable();
+    } else if (panelId === "admin-submissions-panel") {
+      renderAdminReports();
+    } else if (panelId === "admin-faculties-panel") {
+      renderFacultyDirectory();
+    } else if (panelId === "admin-myreports-panel") {
+      renderAdminMyHistory();
+    } else if (panelId === "admin-logtasks-panel") {
+      loadAdminDraftForDate(el.adminReportDate.value || todayISO());
     }
   }
 
-  if (el.adminSectionDropdown) {
-    el.adminSectionDropdown.addEventListener("change", (e) => {
-      setAdminVisibleSection(e.target.value);
+  if (el.adminNavBtns) {
+    el.adminNavBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-admin-panel-target");
+        if (target) setAdminActivePanel(target);
+      });
     });
   }
 
@@ -600,12 +633,15 @@
     if (!el.dashFilterDate.value) {
       el.dashFilterDate.value = todayISO();
     }
-    renderAdminStats();
+    if (el.adminReportDate && !el.adminReportDate.value) {
+      el.adminReportDate.value = todayISO();
+    }
     renderFacultyFilterOptions();
     renderAdminCompletionDashboard();
     renderFacultyDirectory();
     renderClientsManageTable();
     renderAdminReports();
+    renderAdminMyHistory();
   }
 
   function getAllColleges() {
@@ -1439,7 +1475,7 @@
 
   function renderReportCard(report, showFacultyName) {
     const fac = state.users.find((u) => u.id === report.facultyId);
-    const facTitle = fac ? `${fac.name} (${fac.department})` : "Deleted Faculty";
+    const facTitle = fac ? `${fac.name} (${fac.department})` : (report.facultyId === "u-admin" ? "System Admin" : "Deleted Faculty");
     const incomplete = hasIncomplete(report);
     const grievanceFlag = hasGrievance(report);
 
@@ -1457,6 +1493,12 @@
           .join("")}</ul>`
       : `<div class="grievance-box"><span class='muted'>No grievances mentioned.</span></div>`;
 
+    const user = currentUser();
+    const isAdmin = user && user.role === "admin";
+    const editBtnHtml = isAdmin
+      ? `<button type="button" class="btn btn-ghost btn-sm" data-edit-report-id="${escapeHtml(report.id)}" style="font-size:0.8rem;">✏️ Edit Submission</button>`
+      : "";
+
     return `
       <article class="report-card">
         <div class="report-header">
@@ -1465,11 +1507,12 @@
             <span>Date: <strong>${escapeHtml(report.date)}</strong></span>
             <div class="muted small-text">Updated ${escapeHtml(formatTimestamp(report.updatedAt))}</div>
           </div>
-          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
             <span class="badge ${incomplete ? "badge-danger" : "badge-success"}">
               ${incomplete ? "Action / Remarks Logged" : "All Completed"}
             </span>
             ${grievanceFlag ? `<span class="badge badge-warn">Grievance Reported</span>` : ""}
+            ${editBtnHtml}
           </div>
         </div>
 
@@ -1514,6 +1557,810 @@
     }
 
     el.adminReportsList.innerHTML = filtered.map((r) => renderReportCard(r, true)).join("");
+
+    el.adminReportsList.querySelectorAll("[data-edit-report-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const reportId = btn.getAttribute("data-edit-report-id");
+        openAdminEditModal(reportId);
+      });
+    });
+  }
+
+  function renderAdminMyHistory() {
+    if (!el.adminMyHistoryList) return;
+    const adminReports = state.reports
+      .filter((r) => r.facultyId === "u-admin")
+      .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
+
+    if (adminReports.length === 0) {
+      el.adminMyHistoryList.innerHTML = `<div class="empty-state">No submissions logged by Admin yet. Use the Log Tasks panel to log client updates.</div>`;
+      return;
+    }
+
+    el.adminMyHistoryList.innerHTML = adminReports.map((r) => renderReportCard(r, false)).join("");
+    el.adminMyHistoryList.querySelectorAll("[data-edit-report-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const reportId = btn.getAttribute("data-edit-report-id");
+        openAdminEditModal(reportId);
+      });
+    });
+  }
+
+  // ---- ADMIN LOG TASKS ----
+  if (el.adminReportDate) {
+    el.adminReportDate.addEventListener("change", () => {
+      loadAdminDraftForDate(el.adminReportDate.value || todayISO());
+    });
+  }
+
+  function loadAdminDraftForDate(date) {
+    if (!el.adminFormError) return;
+    el.adminFormError.classList.add("hidden");
+    const existing = state.reports.find((r) => r.facultyId === "u-admin" && r.date === date);
+    const colleges = getAllColleges();
+
+    adminDraftClients = colleges.map((name) => {
+      const match = existing
+        ? existing.clients.find((c) => c.name.toLowerCase() === name.toLowerCase())
+        : null;
+
+      const actYears = {
+        y1: { status: "", remarks: "" },
+        y2: { status: "", remarks: "" },
+        y3: { status: "", remarks: "" }
+      };
+
+      if (match && match.activityYears) {
+        ACTIVITY_YEARS.forEach((y) => {
+          if (match.activityYears[y.key]) {
+            actYears[y.key] = {
+              status: match.activityYears[y.key].status || "",
+              remarks: match.activityYears[y.key].remarks || ""
+            };
+          }
+        });
+      } else if (match && match.status) {
+        ACTIVITY_YEARS.forEach((y) => {
+          actYears[y.key] = { status: match.status, remarks: match.remarks || "" };
+        });
+      }
+
+      return {
+        name,
+        activityYears: actYears,
+        calendarStatus: match ? match.calendarStatus || "" : "",
+        calendarRemarks: match ? match.calendarRemarks || "" : "",
+        grievanceStatus: match ? (match.grievanceStatus || (match.grievance ? "yes" : "")) : "",
+        grievance: match ? match.grievance || "" : ""
+      };
+    });
+
+    renderAllAdminLogTables();
+  }
+
+  function renderAllAdminLogTables(invalidActivities = new Set(), invalidCalendar = new Set(), invalidGrievances = new Set()) {
+    renderAdminActivityYearsTable(invalidActivities);
+    renderAdminCalendarTable(invalidCalendar);
+    renderAdminGrievanceTable(invalidGrievances);
+  }
+
+  function renderAdminActivityYearsTable(invalidActivities) {
+    if (!el.adminClientActivitiesList) return;
+    const rowsHtml = adminDraftClients
+      .map((client, idx) => {
+        const isInvalid = invalidActivities.has(idx);
+        const yearBlocksHtml = ACTIVITY_YEARS.map((y) => {
+          const yrData = client.activityYears[y.key] || { status: "", remarks: "" };
+          const showRemarks = yrData.status === "not_completed";
+          return `
+            <div class="activity-year-box">
+              <div class="activity-year-header">
+                <span class="activity-year-label">${escapeHtml(y.label)}</span>
+                <div class="status-group">
+                  <label class="choice-card">
+                    <input type="radio" name="adminActYear-${idx}-${y.key}" value="completed" ${
+                      yrData.status === "completed" ? "checked" : ""
+                    } />
+                    <span>Completed</span>
+                  </label>
+                  <label class="choice-card">
+                    <input type="radio" name="adminActYear-${idx}-${y.key}" value="not_completed" ${
+                      yrData.status === "not_completed" ? "checked" : ""
+                    } />
+                    <span>Not Completed</span>
+                  </label>
+                  <label class="choice-card">
+                    <input type="radio" name="adminActYear-${idx}-${y.key}" value="" ${
+                      !yrData.status ? "checked" : ""
+                    } />
+                    <span class="muted">None / Skip</span>
+                  </label>
+                </div>
+              </div>
+              <div data-admin-act-remarks="${idx}-${y.key}" class="${showRemarks ? "" : "hidden"}" style="margin-top:0.35rem;">
+                <input
+                  id="admin-act-remark-${idx}-${y.key}"
+                  type="text"
+                  placeholder="Remarks for ${escapeHtml(client.name)} (${escapeHtml(y.label)}) *"
+                  value="${escapeHtml(yrData.remarks || "")}"
+                />
+              </div>
+            </div>`;
+        }).join("");
+
+        return `
+        <tr class="${isInvalid ? "invalid" : ""}" data-admin-act-row="${idx}">
+          <td class="col-client" style="vertical-align:top;padding-top:1rem;">
+            <strong>${escapeHtml(client.name)}</strong>
+          </td>
+          <td>
+            <div class="activity-years-stack">${yearBlocksHtml}</div>
+          </td>
+        </tr>`;
+      })
+      .join("");
+
+    el.adminClientActivitiesList.innerHTML = `
+      <table class="checklist-table">
+        <thead>
+          <tr>
+            <th style="width:160px;">Client</th>
+            <th>Year-wise Activity Status (1st, 2nd &amp; 3rd Year)</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+
+    adminDraftClients.forEach((_c, idx) => {
+      const row = el.adminClientActivitiesList.querySelector(`[data-admin-act-row="${idx}"]`);
+      ACTIVITY_YEARS.forEach((y) => {
+        const radios = el.adminClientActivitiesList.querySelectorAll(`input[name="adminActYear-${idx}-${y.key}"]`);
+        const remarkWrap = el.adminClientActivitiesList.querySelector(`[data-admin-act-remarks="${idx}-${y.key}"]`);
+        const remarkInput = el.adminClientActivitiesList.querySelector(`#admin-act-remark-${idx}-${y.key}`);
+
+        radios.forEach((radio) => {
+          radio.addEventListener("change", () => {
+            adminDraftClients[idx].activityYears[y.key].status = radio.value;
+            const notDone = radio.value === "not_completed";
+            if (remarkWrap) remarkWrap.classList.toggle("hidden", !notDone);
+            if (!notDone) {
+              adminDraftClients[idx].activityYears[y.key].remarks = "";
+              if (remarkInput) remarkInput.value = "";
+            }
+            if (row) row.classList.remove("invalid");
+          });
+        });
+
+        if (remarkInput) {
+          remarkInput.addEventListener("input", () => {
+            adminDraftClients[idx].activityYears[y.key].remarks = remarkInput.value;
+            if (remarkInput.value.trim() && row) row.classList.remove("invalid");
+          });
+        }
+      });
+    });
+  }
+
+  function renderAdminCalendarTable(invalidCalendar) {
+    if (!el.adminCalendarTableList) return;
+    const rowsHtml = adminDraftClients
+      .map((client, idx) => {
+        const showRemarks = client.calendarStatus === "not_completed";
+        const isInvalid = invalidCalendar.has(idx);
+        return `
+        <tr class="${isInvalid ? "invalid" : ""}" data-admin-cal-row="${idx}">
+          <td class="col-client">${escapeHtml(client.name)}</td>
+          <td class="col-status">
+            <div class="status-group">
+              <label class="choice-card">
+                <input type="radio" name="adminCalStatus-${idx}" value="completed" ${
+                  client.calendarStatus === "completed" ? "checked" : ""
+                } />
+                <span>Completed</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="adminCalStatus-${idx}" value="not_completed" ${
+                  client.calendarStatus === "not_completed" ? "checked" : ""
+                } />
+                <span>Not Completed</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="adminCalStatus-${idx}" value="" ${
+                  !client.calendarStatus ? "checked" : ""
+                } />
+                <span class="muted">None / Skip</span>
+              </label>
+            </div>
+          </td>
+          <td>
+            <div data-admin-cal-remarks="${idx}" class="${showRemarks ? "" : "hidden"}">
+              <input
+                id="admin-cal-remark-${idx}"
+                type="text"
+                placeholder="Calendar remarks for ${escapeHtml(client.name)} *"
+                value="${escapeHtml(client.calendarRemarks)}"
+              />
+            </div>
+            <span data-admin-cal-dash="${idx}" class="muted small-text ${showRemarks ? "hidden" : ""}">—</span>
+          </td>
+        </tr>`;
+      })
+      .join("");
+
+    el.adminCalendarTableList.innerHTML = `
+      <table class="checklist-table">
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Status</th>
+            <th>Remarks (if Not Completed)</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+
+    adminDraftClients.forEach((_c, idx) => {
+      const radios = el.adminCalendarTableList.querySelectorAll(`input[name="adminCalStatus-${idx}"]`);
+      const remarkWrap = el.adminCalendarTableList.querySelector(`[data-admin-cal-remarks="${idx}"]`);
+      const dash = el.adminCalendarTableList.querySelector(`[data-admin-cal-dash="${idx}"]`);
+      const remarkInput = el.adminCalendarTableList.querySelector(`#admin-cal-remark-${idx}`);
+      const row = el.adminCalendarTableList.querySelector(`[data-admin-cal-row="${idx}"]`);
+
+      radios.forEach((radio) => {
+        radio.addEventListener("change", () => {
+          adminDraftClients[idx].calendarStatus = radio.value;
+          const notDone = radio.value === "not_completed";
+          if (remarkWrap) remarkWrap.classList.toggle("hidden", !notDone);
+          if (dash) dash.classList.toggle("hidden", notDone);
+          if (!notDone) {
+            adminDraftClients[idx].calendarRemarks = "";
+            if (remarkInput) remarkInput.value = "";
+            if (row) row.classList.remove("invalid");
+          }
+        });
+      });
+
+      if (remarkInput) {
+        remarkInput.addEventListener("input", () => {
+          adminDraftClients[idx].calendarRemarks = remarkInput.value;
+          if (remarkInput.value.trim() && row) row.classList.remove("invalid");
+        });
+      }
+    });
+  }
+
+  function renderAdminGrievanceTable(invalidGrievances) {
+    if (!el.adminGrievanceTableList) return;
+    const rowsHtml = adminDraftClients
+      .map((client, idx) => {
+        const isYes = client.grievanceStatus === "yes";
+        const isInvalid = invalidGrievances.has(idx);
+        return `
+        <tr class="${isInvalid ? "invalid" : ""}" data-admin-griev-row="${idx}">
+          <td class="col-client">${escapeHtml(client.name)}</td>
+          <td class="col-status">
+            <div class="status-group">
+              <label class="choice-card">
+                <input type="radio" name="adminGrievStatus-${idx}" value="yes" ${
+                  client.grievanceStatus === "yes" ? "checked" : ""
+                } />
+                <span>Yes</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="adminGrievStatus-${idx}" value="no" ${
+                  client.grievanceStatus === "no" ? "checked" : ""
+                } />
+                <span>No</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="adminGrievStatus-${idx}" value="" ${
+                  !client.grievanceStatus ? "checked" : ""
+                } />
+                <span class="muted">None / Skip</span>
+              </label>
+            </div>
+          </td>
+          <td>
+            <div data-admin-griev-wrap="${idx}" class="${isYes ? "" : "hidden"}">
+              <input
+                id="admin-griev-input-${idx}"
+                type="text"
+                placeholder="Type grievance details for ${escapeHtml(client.name)} *"
+                value="${escapeHtml(client.grievance)}"
+              />
+            </div>
+            <span data-admin-griev-dash="${idx}" class="muted small-text ${isYes ? "hidden" : ""}">—</span>
+          </td>
+        </tr>`;
+      })
+      .join("");
+
+    el.adminGrievanceTableList.innerHTML = `
+      <table class="checklist-table">
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Grievance?</th>
+            <th>Grievance Details (if Yes)</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+
+    adminDraftClients.forEach((_c, idx) => {
+      const radios = el.adminGrievanceTableList.querySelectorAll(`input[name="adminGrievStatus-${idx}"]`);
+      const wrap = el.adminGrievanceTableList.querySelector(`[data-admin-griev-wrap="${idx}"]`);
+      const dash = el.adminGrievanceTableList.querySelector(`[data-admin-griev-dash="${idx}"]`);
+      const input = el.adminGrievanceTableList.querySelector(`#admin-griev-input-${idx}`);
+      const row = el.adminGrievanceTableList.querySelector(`[data-admin-griev-row="${idx}"]`);
+
+      radios.forEach((radio) => {
+        radio.addEventListener("change", () => {
+          adminDraftClients[idx].grievanceStatus = radio.value;
+          const isYes = radio.value === "yes";
+          if (wrap) wrap.classList.toggle("hidden", !isYes);
+          if (dash) dash.classList.toggle("hidden", isYes);
+          if (!isYes) {
+            adminDraftClients[idx].grievance = "";
+            if (input) input.value = "";
+            if (row) row.classList.remove("invalid");
+          }
+        });
+      });
+
+      if (input) {
+        input.addEventListener("input", () => {
+          adminDraftClients[idx].grievance = input.value;
+          if (input.value.trim() && row) row.classList.remove("invalid");
+        });
+      }
+    });
+  }
+
+  if (el.adminChecklistForm) {
+    el.adminChecklistForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const user = currentUser();
+      if (!user || user.role !== "admin") return;
+
+      const date = el.adminReportDate.value || todayISO();
+      const invalidActivities = new Set();
+      const invalidCalendar = new Set();
+      const invalidGrievances = new Set();
+      const errors = [];
+
+      const markedColleges = adminDraftClients.filter((c) => {
+        const actSummary = computeActivitySummary(c.activityYears);
+        return (
+          !actSummary.isNotMarked ||
+          Boolean(c.calendarStatus) ||
+          Boolean(c.grievanceStatus) ||
+          Boolean((c.grievance || "").trim())
+        );
+      });
+
+      if (markedColleges.length === 0) {
+        errors.push("Please mark at least one college before submitting.");
+      }
+
+      adminDraftClients.forEach((c, idx) => {
+        ACTIVITY_YEARS.forEach((y) => {
+          const yr = c.activityYears && c.activityYears[y.key];
+          if (yr && yr.status === "not_completed" && !yr.remarks.trim()) {
+            invalidActivities.add(idx);
+            errors.push(`Add Activity remarks for "${c.name}" (${y.label}) because it is marked Not Completed.`);
+          }
+        });
+
+        if (c.calendarStatus === "not_completed" && !c.calendarRemarks.trim()) {
+          invalidCalendar.add(idx);
+          errors.push(`Add Calendar remarks for "${c.name}" because it is marked Not Completed.`);
+        }
+
+        if (c.grievanceStatus === "yes" && !c.grievance.trim()) {
+          invalidGrievances.add(idx);
+          errors.push(`Add grievance details for "${c.name}" because Grievance is marked Yes.`);
+        }
+      });
+
+      if (errors.length > 0) {
+        renderAllAdminLogTables(invalidActivities, invalidCalendar, invalidGrievances);
+        el.adminFormError.textContent = errors[0];
+        el.adminFormError.classList.remove("hidden");
+        return;
+      }
+
+      el.adminFormError.classList.add("hidden");
+
+      const payload = {
+        id: "r-admin-" + Date.now(),
+        facultyId: "u-admin",
+        date,
+        clients: markedColleges.map((c) => {
+          const actSummary = computeActivitySummary(c.activityYears);
+          const firstIncompleteYear = ACTIVITY_YEARS.find(
+            (y) => c.activityYears && c.activityYears[y.key] && c.activityYears[y.key].status === "not_completed"
+          );
+          const legacyRemark = firstIncompleteYear
+            ? `${firstIncompleteYear.label}: ${c.activityYears[firstIncompleteYear.key].remarks.trim()}`
+            : "";
+
+          return {
+            name: c.name,
+            status: actSummary.status === "not_marked" ? "" : actSummary.status,
+            remarks: legacyRemark,
+            activityYears: {
+              y1: {
+                status: (c.activityYears && c.activityYears.y1 && c.activityYears.y1.status) || "",
+                remarks: (c.activityYears && c.activityYears.y1 && c.activityYears.y1.remarks.trim()) || ""
+              },
+              y2: {
+                status: (c.activityYears && c.activityYears.y2 && c.activityYears.y2.status) || "",
+                remarks: (c.activityYears && c.activityYears.y2 && c.activityYears.y2.remarks.trim()) || ""
+              },
+              y3: {
+                status: (c.activityYears && c.activityYears.y3 && c.activityYears.y3.status) || "",
+                remarks: (c.activityYears && c.activityYears.y3 && c.activityYears.y3.remarks.trim()) || ""
+              }
+            },
+            calendarStatus: c.calendarStatus || "",
+            calendarRemarks: c.calendarStatus === "not_completed" ? c.calendarRemarks.trim() : "",
+            grievanceStatus: c.grievanceStatus || (c.grievance.trim() ? "yes" : ""),
+            grievance: c.grievanceStatus === "yes" ? c.grievance.trim() : ""
+          };
+        }),
+        updatedAt: new Date().toISOString()
+      };
+
+      const existingIdx = state.reports.findIndex(
+        (r) => r.facultyId === "u-admin" && r.date === date
+      );
+      if (existingIdx >= 0) {
+        payload.id = state.reports[existingIdx].id;
+        state.reports[existingIdx] = payload;
+      } else {
+        state.reports.push(payload);
+      }
+
+      saveState(state);
+      renderAdminCompletionDashboard();
+      renderAdminMyHistory();
+      renderAdminReports();
+      showToast(`Admin report for ${date} saved.`);
+
+      sheetPost({
+        action: "saveReport",
+        report: payload,
+        faculty: { name: user.name, department: user.department }
+      })
+        .then((res) => {
+          if (!res.skipped) showToast(`Admin update synced to Google Sheet!`);
+        })
+        .catch((err) => showToast(`Sheet save error: ${err.message}`));
+    });
+  }
+
+  // ---- ADMIN EDIT SUBMISSION MODAL ----
+  function openAdminEditModal(reportId) {
+    const report = state.reports.find((r) => r.id === reportId);
+    if (!report) {
+      showToast("Report not found.");
+      return;
+    }
+
+    const fac = state.users.find((u) => u.id === report.facultyId);
+    const facName = fac ? fac.name : (report.facultyId === "u-admin" ? "System Admin" : "Faculty");
+    el.adminEditModalSubtitle.textContent = `Editing submission for ${facName} · Date: ${report.date}`;
+    el.adminEditReportId.value = report.id;
+    el.adminEditError.classList.add("hidden");
+
+    editingReportDraft = JSON.parse(JSON.stringify(report.clients || []));
+
+    renderAdminEditModalClients();
+    el.adminEditModal.classList.remove("hidden");
+  }
+
+  function closeAdminEditModal() {
+    el.adminEditModal.classList.add("hidden");
+    editingReportDraft = null;
+  }
+
+  if (el.adminEditModalClose) {
+    el.adminEditModalClose.addEventListener("click", closeAdminEditModal);
+  }
+  if (el.adminEditCancelBtn) {
+    el.adminEditCancelBtn.addEventListener("click", closeAdminEditModal);
+  }
+
+  function renderAdminEditModalClients() {
+    if (!editingReportDraft || !el.adminEditClientsContainer) return;
+
+    el.adminEditClientsContainer.innerHTML = editingReportDraft
+      .map((client, idx) => {
+        const actYears = client.activityYears || {
+          y1: { status: client.status || "", remarks: client.remarks || "" },
+          y2: { status: client.status || "", remarks: client.remarks || "" },
+          y3: { status: client.status || "", remarks: client.remarks || "" }
+        };
+        const grievStatus = client.grievanceStatus || (client.grievance ? "yes" : "no");
+
+        const yearBlocksHtml = ACTIVITY_YEARS.map((y) => {
+          const yr = actYears[y.key] || { status: "", remarks: "" };
+          const showRemarks = yr.status === "not_completed";
+          return `
+            <div class="activity-year-box" style="margin-top:0.35rem;">
+              <div class="activity-year-header">
+                <span class="activity-year-label">${escapeHtml(y.label)}</span>
+                <div class="status-group">
+                  <label class="choice-card">
+                    <input type="radio" name="modalAct-${idx}-${y.key}" value="completed" ${
+                      yr.status === "completed" ? "checked" : ""
+                    } />
+                    <span>Completed</span>
+                  </label>
+                  <label class="choice-card">
+                    <input type="radio" name="modalAct-${idx}-${y.key}" value="not_completed" ${
+                      yr.status === "not_completed" ? "checked" : ""
+                    } />
+                    <span>Not Completed</span>
+                  </label>
+                  <label class="choice-card">
+                    <input type="radio" name="modalAct-${idx}-${y.key}" value="" ${
+                      !yr.status ? "checked" : ""
+                    } />
+                    <span class="muted">None</span>
+                  </label>
+                </div>
+              </div>
+              <div data-modal-act-rem-wrap="${idx}-${y.key}" class="${showRemarks ? "" : "hidden"}" style="margin-top:0.3rem;">
+                <input
+                  id="modal-act-rem-${idx}-${y.key}"
+                  type="text"
+                  placeholder="Activity remarks (${escapeHtml(y.label)}) *"
+                  value="${escapeHtml(yr.remarks || "")}"
+                />
+              </div>
+            </div>`;
+        }).join("");
+
+        const calNotDone = client.calendarStatus === "not_completed";
+        const isGrievYes = grievStatus === "yes";
+
+        return `
+        <div class="card" style="padding:1rem;background:var(--surface-alt);border:1px solid var(--border);">
+          <strong style="font-size:1.05rem;color:var(--primary);">${escapeHtml(client.name)}</strong>
+
+          <div style="margin-top:0.6rem;">
+            <span class="small-text muted"><strong>1. Activity Status:</strong></span>
+            <div class="activity-years-stack" style="margin-top:0.3rem;">${yearBlocksHtml}</div>
+          </div>
+
+          <div style="margin-top:0.8rem;">
+            <span class="small-text muted"><strong>2. Calendar Status:</strong></span>
+            <div class="status-group mt-md" style="margin-top:0.3rem;">
+              <label class="choice-card">
+                <input type="radio" name="modalCal-${idx}" value="completed" ${
+                  client.calendarStatus === "completed" ? "checked" : ""
+                } />
+                <span>Completed</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="modalCal-${idx}" value="not_completed" ${
+                  client.calendarStatus === "not_completed" ? "checked" : ""
+                } />
+                <span>Not Completed</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="modalCal-${idx}" value="" ${
+                  !client.calendarStatus ? "checked" : ""
+                } />
+                <span class="muted">None</span>
+              </label>
+            </div>
+            <div data-modal-cal-rem-wrap="${idx}" class="${calNotDone ? "" : "hidden"}" style="margin-top:0.35rem;">
+              <input
+                id="modal-cal-rem-${idx}"
+                type="text"
+                placeholder="Calendar remarks *"
+                value="${escapeHtml(client.calendarRemarks || "")}"
+              />
+            </div>
+          </div>
+
+          <div style="margin-top:0.8rem;">
+            <span class="small-text muted"><strong>3. Grievance:</strong></span>
+            <div class="status-group" style="margin-top:0.3rem;">
+              <label class="choice-card">
+                <input type="radio" name="modalGriev-${idx}" value="yes" ${
+                  isGrievYes ? "checked" : ""
+                } />
+                <span>Yes</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="modalGriev-${idx}" value="no" ${
+                  grievStatus === "no" ? "checked" : ""
+                } />
+                <span>No</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="modalGriev-${idx}" value="" ${
+                  !grievStatus ? "checked" : ""
+                } />
+                <span class="muted">None</span>
+              </label>
+            </div>
+            <div data-modal-griev-wrap="${idx}" class="${isGrievYes ? "" : "hidden"}" style="margin-top:0.35rem;">
+              <input
+                id="modal-griev-input-${idx}"
+                type="text"
+                placeholder="Grievance details *"
+                value="${escapeHtml(client.grievance || "")}"
+              />
+            </div>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    editingReportDraft.forEach((client, idx) => {
+      if (!client.activityYears) {
+        client.activityYears = {
+          y1: { status: client.status || "", remarks: client.remarks || "" },
+          y2: { status: client.status || "", remarks: client.remarks || "" },
+          y3: { status: client.status || "", remarks: client.remarks || "" }
+        };
+      }
+
+      ACTIVITY_YEARS.forEach((y) => {
+        const radios = el.adminEditClientsContainer.querySelectorAll(`input[name="modalAct-${idx}-${y.key}"]`);
+        const wrap = el.adminEditClientsContainer.querySelector(`[data-modal-act-rem-wrap="${idx}-${y.key}"]`);
+        const input = el.adminEditClientsContainer.querySelector(`#modal-act-rem-${idx}-${y.key}`);
+
+        radios.forEach((r) => {
+          r.addEventListener("change", () => {
+            client.activityYears[y.key].status = r.value;
+            const notDone = r.value === "not_completed";
+            if (wrap) wrap.classList.toggle("hidden", !notDone);
+            if (!notDone) {
+              client.activityYears[y.key].remarks = "";
+              if (input) input.value = "";
+            }
+          });
+        });
+
+        if (input) {
+          input.addEventListener("input", () => {
+            client.activityYears[y.key].remarks = input.value;
+          });
+        }
+      });
+
+      const calRadios = el.adminEditClientsContainer.querySelectorAll(`input[name="modalCal-${idx}"]`);
+      const calWrap = el.adminEditClientsContainer.querySelector(`[data-modal-cal-rem-wrap="${idx}"]`);
+      const calInput = el.adminEditClientsContainer.querySelector(`#modal-cal-rem-${idx}`);
+      calRadios.forEach((r) => {
+        r.addEventListener("change", () => {
+          client.calendarStatus = r.value;
+          const notDone = r.value === "not_completed";
+          if (calWrap) calWrap.classList.toggle("hidden", !notDone);
+          if (!notDone) {
+            client.calendarRemarks = "";
+            if (calInput) calInput.value = "";
+          }
+        });
+      });
+      if (calInput) {
+        calInput.addEventListener("input", () => {
+          client.calendarRemarks = calInput.value;
+        });
+      }
+
+      const grievRadios = el.adminEditClientsContainer.querySelectorAll(`input[name="modalGriev-${idx}"]`);
+      const grievWrap = el.adminEditClientsContainer.querySelector(`[data-modal-griev-wrap="${idx}"]`);
+      const grievInput = el.adminEditClientsContainer.querySelector(`#modal-griev-input-${idx}`);
+      grievRadios.forEach((r) => {
+        r.addEventListener("change", () => {
+          client.grievanceStatus = r.value;
+          const isYes = r.value === "yes";
+          if (grievWrap) grievWrap.classList.toggle("hidden", !isYes);
+          if (!isYes) {
+            client.grievance = "";
+            if (grievInput) grievInput.value = "";
+          }
+        });
+      });
+      if (grievInput) {
+        grievInput.addEventListener("input", () => {
+          client.grievance = grievInput.value;
+        });
+      }
+    });
+  }
+
+  if (el.adminEditSubmissionForm) {
+    el.adminEditSubmissionForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const reportId = el.adminEditReportId.value;
+      const reportIdx = state.reports.findIndex((r) => r.id === reportId);
+      if (reportIdx < 0 || !editingReportDraft) return;
+
+      const targetReport = state.reports[reportIdx];
+      const fac = state.users.find((u) => u.id === targetReport.facultyId);
+      const errors = [];
+
+      editingReportDraft.forEach((c) => {
+        ACTIVITY_YEARS.forEach((y) => {
+          const yr = c.activityYears && c.activityYears[y.key];
+          if (yr && yr.status === "not_completed" && !yr.remarks.trim()) {
+            errors.push(`Remarks required for ${c.name} (${y.label}).`);
+          }
+        });
+        if (c.calendarStatus === "not_completed" && !c.calendarRemarks.trim()) {
+          errors.push(`Calendar remarks required for ${c.name}.`);
+        }
+        if (c.grievanceStatus === "yes" && !c.grievance.trim()) {
+          errors.push(`Grievance details required for ${c.name}.`);
+        }
+      });
+
+      if (errors.length > 0) {
+        el.adminEditError.textContent = errors[0];
+        el.adminEditError.classList.remove("hidden");
+        return;
+      }
+
+      targetReport.clients = editingReportDraft.map((c) => {
+        const actSummary = computeActivitySummary(c.activityYears);
+        const firstIncompleteYear = ACTIVITY_YEARS.find(
+          (y) => c.activityYears && c.activityYears[y.key] && c.activityYears[y.key].status === "not_completed"
+        );
+        const legacyRemark = firstIncompleteYear
+          ? `${firstIncompleteYear.label}: ${c.activityYears[firstIncompleteYear.key].remarks.trim()}`
+          : "";
+
+        return {
+          name: c.name,
+          status: actSummary.status === "not_marked" ? "" : actSummary.status,
+          remarks: legacyRemark,
+          activityYears: {
+            y1: {
+              status: (c.activityYears && c.activityYears.y1 && c.activityYears.y1.status) || "",
+              remarks: (c.activityYears && c.activityYears.y1 && c.activityYears.y1.remarks.trim()) || ""
+            },
+            y2: {
+              status: (c.activityYears && c.activityYears.y2 && c.activityYears.y2.status) || "",
+              remarks: (c.activityYears && c.activityYears.y2 && c.activityYears.y2.remarks.trim()) || ""
+            },
+            y3: {
+              status: (c.activityYears && c.activityYears.y3 && c.activityYears.y3.status) || "",
+              remarks: (c.activityYears && c.activityYears.y3 && c.activityYears.y3.remarks.trim()) || ""
+            }
+          },
+          calendarStatus: c.calendarStatus || "",
+          calendarRemarks: c.calendarStatus === "not_completed" ? c.calendarRemarks.trim() : "",
+          grievanceStatus: c.grievanceStatus || (c.grievance.trim() ? "yes" : ""),
+          grievance: c.grievanceStatus === "yes" ? c.grievance.trim() : ""
+        };
+      });
+      targetReport.updatedAt = new Date().toISOString();
+
+      saveState(state);
+      renderAdminReports();
+      renderAdminCompletionDashboard();
+      renderAdminMyHistory();
+      closeAdminEditModal();
+      showToast(`Updated submission for ${targetReport.date}.`);
+
+      sheetPost({
+        action: "saveReport",
+        report: targetReport,
+        faculty: { name: fac ? fac.name : "Admin", department: fac ? fac.department : "Administration" }
+      })
+        .then((res) => {
+          if (!res.skipped) showToast(`Submission updates synced to Google Sheet!`);
+        })
+        .catch((err) => showToast(`Sheet update error: ${err.message}`));
+    });
   }
 
   // ---- FACULTY VIEW ----

@@ -54,187 +54,282 @@
     </header>
 
     <!-- ADMIN DASHBOARD -->
-    <main id="admin-view" class="container hidden">
-      <div class="page-head">
-        <div>
-          <h2>Admin Dashboard</h2>
-          <p class="muted">Create faculties, assign clients, and review daily 3-step submissions.</p>
-        </div>
-        <div class="head-actions">
-          <button id="reset-demo-btn" type="button" class="btn btn-ghost btn-sm">Reset Demo Data</button>
-        </div>
-      </div>
+    <main id="admin-view" class="admin-layout hidden">
+      <!-- ADMIN SIDEBAR -->
+      <aside class="admin-sidebar">
+        <div class="admin-nav-title">Admin Menu</div>
+        <nav>
+          <ul class="admin-nav-list">
+            <li>
+              <button type="button" class="admin-nav-btn active" data-admin-panel-target="admin-dashboard-panel">
+                <span class="nav-icon">📊</span>
+                <span>Dashboard</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="admin-nav-btn" data-admin-panel-target="admin-clients-panel">
+                <span class="nav-icon">🏢</span>
+                <span>Manage Clients</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="admin-nav-btn" data-admin-panel-target="admin-logtasks-panel">
+                <span class="nav-icon">📝</span>
+                <span>Log Tasks</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="admin-nav-btn" data-admin-panel-target="admin-myreports-panel">
+                <span class="nav-icon">📁</span>
+                <span>Admin's Previous Submissions</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="admin-nav-btn" data-admin-panel-target="admin-faculties-panel">
+                <span class="nav-icon">👥</span>
+                <span>Manage Faculties</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="admin-nav-btn" data-admin-panel-target="admin-submissions-panel">
+                <span class="nav-icon">📑</span>
+                <span>Faculties Submissions</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="admin-nav-btn" data-admin-panel-target="admin-sheet-panel">
+                <span class="nav-icon">🔗</span>
+                <span>Connected Google Sheet</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </aside>
 
-      <section id="admin-stats" class="stats-grid"></section>
-
-      <section class="card mb-lg">
-        <div class="card-head wrap">
-          <div>
-            <h3>Client Completion Dashboard</h3>
-            <p class="muted small-text">Daily status per college: Activities, Calendar &amp; Grievances.</p>
-          </div>
-          <div class="filters">
-            <input id="dash-filter-date" type="date" aria-label="Dashboard date" />
-          </div>
-        </div>
-        <div id="admin-completion-dashboard" class="mt-md"></div>
-      </section>
-
-      <div class="admin-section-picker-wrap">
-        <label for="admin-section-dropdown" class="picker-label">
-          <strong>View Section:</strong>
-        </label>
-        <div class="picker-controls">
-          <select id="admin-section-dropdown" class="admin-select-dropdown" aria-label="Select section to view">
-            <option value="none">▼ Choose Section (Click Down Arrow)</option>
-            <option value="clients-tab">Manage Clients</option>
-            <option value="reports-tab">Faculty Submissions</option>
-            <option value="faculties-tab">Manage Faculties</option>
-            <option value="sheet-tab">Google Sheet Sync</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- TAB: MANAGE CLIENTS -->
-      <section id="clients-tab" class="tab-panel hidden">
-        <div class="card">
-          <div class="card-head wrap">
+      <!-- ADMIN CONTENT -->
+      <div class="admin-main-content">
+        <!-- PANEL 1: DASHBOARD -->
+        <section id="admin-dashboard-panel" class="admin-panel">
+          <div class="page-head">
             <div>
-              <h3>Manage Clients / Colleges</h3>
-              <p class="muted small-text">Add new clients, edit their names, or remove them across the system.</p>
+              <h2>Admin Dashboard</h2>
+              <p class="muted">Live college tracking overview across activities, calendar &amp; grievances.</p>
+            </div>
+            <div class="filters">
+              <input id="dash-filter-date" type="date" aria-label="Dashboard date" />
+              <button id="reset-demo-btn" type="button" class="btn btn-ghost btn-sm">Reset Demo</button>
+            </div>
+          </div>
+
+          <section class="card mb-lg">
+            <div id="admin-completion-dashboard" class="mt-md"></div>
+          </section>
+        </section>
+
+        <!-- PANEL 2: MANAGE CLIENTS -->
+        <section id="admin-clients-panel" class="admin-panel hidden">
+          <div class="page-head">
+            <div>
+              <h2>Manage Clients</h2>
+              <p class="muted">Add new clients, edit names, or remove clients across the system.</p>
             </div>
             <span id="global-client-count" class="count-pill">0 Clients</span>
           </div>
 
-          <form id="add-global-client-form" class="mt-md" style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
-            <input
-              id="new-global-client-input"
-              type="text"
-              placeholder="Enter new client name (e.g. SRM, CIT)..."
-              required
-              style="max-width:320px;"
-            />
-            <button type="submit" class="btn btn-primary">+ Add New Client</button>
-          </form>
-
-          <div id="clients-manage-table" class="table-wrap mt-md"></div>
-        </div>
-      </section>
-
-      <!-- TAB 1: SUBMISSIONS -->
-      <section id="reports-tab" class="tab-panel hidden">
-        <div class="card">
-          <div class="card-head wrap">
-            <h3>Submitted Reports</h3>
-            <div class="filters">
-              <select id="filter-faculty" aria-label="Filter by faculty">
-                <option value="all">All Faculties</option>
-              </select>
-              <input id="filter-date" type="date" aria-label="Filter by date" />
-              <select id="filter-status" aria-label="Filter by completion">
-                <option value="all">All Statuses</option>
-                <option value="incomplete">Has Not Completed / Remarks</option>
-                <option value="complete">All Completed</option>
-                <option value="grievance">Has Grievances</option>
-              </select>
-              <button id="clear-filters-btn" type="button" class="btn btn-ghost btn-sm">Clear</button>
-            </div>
-          </div>
-          <div id="admin-reports-list" class="reports-list"></div>
-        </div>
-      </section>
-
-      <!-- TAB 2: MANAGE FACULTIES -->
-      <section id="faculties-tab" class="tab-panel hidden">
-        <div class="two-col">
           <div class="card">
-            <h3>Create New Faculty</h3>
-            <p class="muted small-text">Faculties sign in with these credentials to complete their 3 daily checks.</p>
-            <form id="create-faculty-form" class="stack-md mt-md">
-              <div class="field">
-                <label for="fac-name">Full Name</label>
-                <input id="fac-name" type="text" placeholder="e.g. Dr. Priya Sharma" required />
-              </div>
-              <div class="field">
-                <label for="fac-dept">Department / Role</label>
-                <input id="fac-dept" type="text" placeholder="e.g. Computer Science" required />
-              </div>
-              <div class="two-input">
-                <div class="field">
-                  <label for="fac-username">Username</label>
-                  <input id="fac-username" type="text" placeholder="e.g. priya" required />
-                </div>
-                <div class="field">
-                  <label for="fac-password">Password</label>
-                  <input id="fac-password" type="text" placeholder="e.g. pass123" required />
-                </div>
-              </div>
-              <div class="field">
-                <label for="fac-clients">Assigned Clients (comma-separated)</label>
-                <textarea id="fac-clients" rows="2" placeholder="NPR, AVS, SINCET, IFET, IG, ARJUN"></textarea>
-                <span class="hint">Leave blank to use default clients (NPR, AVS, SINCET, IFET, IG, ARJUN).</span>
-              </div>
-              <p id="create-faculty-error" class="error-text hidden" role="alert"></p>
-              <button type="submit" class="btn btn-primary">Create Faculty</button>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h3>Faculty Directory</h3>
-              <span id="faculty-count-pill" class="count-pill">0</span>
-            </div>
-            <div id="faculty-directory" class="faculty-list mt-md"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 3: GOOGLE SHEET SYNC -->
-      <section id="sheet-tab" class="tab-panel hidden">
-        <div class="card">
-          <div class="card-head wrap">
-            <div>
-              <h3>Google Sheet Integration</h3>
-              <p class="muted small-text">Connect your Google Apps Script Web App URL so all faculties and submissions store directly in your spreadsheet.</p>
-            </div>
-            <a
-              class="btn btn-ghost btn-sm"
-              href="https://docs.google.com/spreadsheets/d/1qVaJ33gq2IcBon1GbKCbOhm1onOAJRHNtytGzN6Pmns/edit?usp=sharing"
-              target="_blank"
-              rel="noopener noreferrer"
-            >Open Google Sheet ↗</a>
-          </div>
-
-          <form id="sheet-config-form" class="stack-md mt-md">
-            <div class="field">
-              <label for="script-url-input">Google Apps Script Web App URL</label>
+            <form id="add-global-client-form" style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
               <input
-                id="script-url-input"
+                id="new-global-client-input"
                 type="text"
-                placeholder="https://script.google.com/macros/s/.../exec"
+                placeholder="Enter new client name (e.g. SRM, CIT)..."
+                required
+                style="max-width:320px;"
               />
-              <span class="hint">
-                Open your Google Sheet → Extensions → Apps Script → paste <code>google-apps-script.gs</code> → Deploy as Web App (Anyone) → paste the URL here.
-              </span>
+              <button type="submit" class="btn btn-primary">+ Add New Client</button>
+            </form>
+
+            <div id="clients-manage-table" class="table-wrap mt-md"></div>
+          </div>
+        </section>
+
+        <!-- PANEL 3: ADMIN LOG TASKS -->
+        <section id="admin-logtasks-panel" class="admin-panel hidden">
+          <div class="page-head">
+            <div>
+              <h2>Log Daily Tasks (Admin)</h2>
+              <p class="muted">Update activities, calendar, or grievances for any college.</p>
             </div>
-            <p id="sheet-config-msg" class="small-text hidden"></p>
-            <div class="filters">
-              <button type="submit" class="btn btn-primary">Connect &amp; Initialize Sheet</button>
-              <button id="disconnect-sheet-btn" type="button" class="btn btn-ghost">Disconnect</button>
+            <div class="field inline-date">
+              <label for="admin-report-date">Report Date</label>
+              <input id="admin-report-date" type="date" />
+            </div>
+          </div>
+
+          <form id="admin-checklist-form" class="stack-lg" novalidate>
+            <!-- TASK 1: CLIENT ACTIVITIES -->
+            <section class="card">
+              <div>
+                <span class="step-tag">Task 1 of 3</span>
+                <h3>Client Activities</h3>
+                <p class="muted small-text">Update activities status (1st, 2nd, 3rd year).</p>
+              </div>
+              <div id="admin-client-activities-list" class="table-wrap mt-md"></div>
+            </section>
+
+            <!-- TASK 2: CALENDAR TABLE -->
+            <section class="card">
+              <span class="step-tag">Task 2 of 3</span>
+              <h3>Calendar</h3>
+              <p class="muted small-text">Check &amp; update calendar completion with remarks.</p>
+              <div id="admin-calendar-table-list" class="table-wrap mt-md"></div>
+            </section>
+
+            <!-- TASK 3: GRIEVANCES -->
+            <section class="card">
+              <span class="step-tag">Task 3 of 3</span>
+              <h3>Grievances</h3>
+              <p class="muted small-text">Select Yes or No. If Yes, type grievance details.</p>
+              <div id="admin-grievance-table-list" class="table-wrap mt-md"></div>
+            </section>
+
+            <div class="submit-bar">
+              <p id="admin-form-error" class="error-text hidden" role="alert"></p>
+              <button type="submit" class="btn btn-primary btn-lg">Save &amp; Submit (Admin)</button>
             </div>
           </form>
+        </section>
 
-          <div class="demo-box">
-            <p class="demo-title">Aligned Sheet Columns Created Automatically</p>
-            <p class="small-text muted">
-              <strong>Submissions tab:</strong> <code>Report ID</code>, <code>Date</code>, <code>Faculty ID</code>, <code>Faculty Name</code>, <code>Department</code>, <code>Client Name</code>, <code>Activity 1st Year</code>, <code>Activity 1st Remarks</code>, <code>Activity 2nd Year</code>, <code>Activity 2nd Remarks</code>, <code>Activity 3rd Year</code>, <code>Activity 3rd Remarks</code>, <code>Calendar Status</code>, <code>Calendar Remarks</code>, <code>Grievance</code>, <code>Updated At</code>
-            </p>
-            <p class="small-text muted mt-md">
-              <strong>Faculties tab:</strong> <code>Faculty ID</code>, <code>Full Name</code>, <code>Department</code>, <code>Username</code>, <code>Password</code>, <code>Clients</code>, <code>Created At</code>
-            </p>
+        <!-- PANEL 4: ADMIN'S PREVIOUS SUBMISSIONS -->
+        <section id="admin-myreports-panel" class="admin-panel hidden">
+          <div class="page-head">
+            <div>
+              <h2>Admin's Previous Submissions</h2>
+              <p class="muted">Submissions saved directly by Admin.</p>
+            </div>
           </div>
-        </div>
-      </section>
+          <div class="card">
+            <div id="admin-my-history-list" class="reports-list"></div>
+          </div>
+        </section>
+
+        <!-- PANEL 5: MANAGE FACULTIES -->
+        <section id="admin-faculties-panel" class="admin-panel hidden">
+          <div class="two-col">
+            <div class="card">
+              <h3>Create New Faculty</h3>
+              <p class="muted small-text">Faculties sign in with these credentials to log daily tasks.</p>
+              <form id="create-faculty-form" class="stack-md mt-md">
+                <div class="field">
+                  <label for="fac-name">Full Name</label>
+                  <input id="fac-name" type="text" placeholder="e.g. Dr. Priya Sharma" required />
+                </div>
+                <div class="field">
+                  <label for="fac-dept">Department / Role</label>
+                  <input id="fac-dept" type="text" placeholder="e.g. Computer Science" required />
+                </div>
+                <div class="two-input">
+                  <div class="field">
+                    <label for="fac-username">Username</label>
+                    <input id="fac-username" type="text" placeholder="e.g. priya" required />
+                  </div>
+                  <div class="field">
+                    <label for="fac-password">Password</label>
+                    <input id="fac-password" type="text" placeholder="e.g. pass123" required />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="fac-clients">Assigned Clients (comma-separated)</label>
+                  <textarea id="fac-clients" rows="2" placeholder="NPR, AVS, SINCET, IFET, IG, ARJUN"></textarea>
+                  <span class="hint">Leave blank to assign all current clients.</span>
+                </div>
+                <p id="create-faculty-error" class="error-text hidden" role="alert"></p>
+                <button type="submit" class="btn btn-primary">Create Faculty</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Faculty Directory</h3>
+                <span id="faculty-count-pill" class="count-pill">0</span>
+              </div>
+              <div id="faculty-directory" class="faculty-list mt-md"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL 6: FACULTIES SUBMISSIONS (EDITABLE BY ADMIN) -->
+        <section id="admin-submissions-panel" class="admin-panel hidden">
+          <div class="card">
+            <div class="card-head wrap">
+              <div>
+                <h3>Faculties Submissions</h3>
+                <p class="muted small-text">All submissions from faculties. Admin can view and directly edit any submission.</p>
+              </div>
+              <div class="filters">
+                <select id="filter-faculty" aria-label="Filter by faculty">
+                  <option value="all">All Faculties</option>
+                </select>
+                <input id="filter-date" type="date" aria-label="Filter by date" />
+                <select id="filter-status" aria-label="Filter by completion">
+                  <option value="all">All Statuses</option>
+                  <option value="incomplete">Has Incomplete Items</option>
+                  <option value="complete">All Completed</option>
+                  <option value="grievance">Has Grievances</option>
+                </select>
+                <button id="clear-filters-btn" type="button" class="btn btn-ghost btn-sm">Clear</button>
+              </div>
+            </div>
+            <div id="admin-reports-list" class="reports-list mt-md"></div>
+          </div>
+        </section>
+
+        <!-- PANEL 7: CONNECTED GOOGLE SHEET -->
+        <section id="admin-sheet-panel" class="admin-panel hidden">
+          <div class="card">
+            <div class="card-head wrap">
+              <div>
+                <h3>Connected Google Sheet</h3>
+                <p class="muted small-text">Google Apps Script Web App sync status and settings.</p>
+              </div>
+              <a
+                class="btn btn-ghost btn-sm"
+                href="https://docs.google.com/spreadsheets/d/1qVaJ33gq2IcBon1GbKCbOhm1onOAJRHNtytGzN6Pmns/edit?usp=sharing"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Open Google Sheet ↗</a>
+            </div>
+
+            <form id="sheet-config-form" class="stack-md mt-md">
+              <div class="field">
+                <label for="script-url-input">Google Apps Script Web App URL</label>
+                <input
+                  id="script-url-input"
+                  type="text"
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                />
+                <span class="hint">
+                  Open your Google Sheet → Extensions → Apps Script → Deploy as Web App (Execute as: Me, Who has access: Anyone) → paste URL.
+                </span>
+              </div>
+              <p id="sheet-config-msg" class="small-text hidden"></p>
+              <div class="filters">
+                <button type="submit" class="btn btn-primary">Connect &amp; Initialize Sheet</button>
+                <button id="disconnect-sheet-btn" type="button" class="btn btn-ghost">Disconnect</button>
+              </div>
+            </form>
+
+            <div class="demo-box">
+              <p class="demo-title">Aligned Sheet Columns</p>
+              <p class="small-text muted">
+                <strong>Submissions tab:</strong> <code>Report ID</code>, <code>Date</code>, <code>Faculty ID</code>, <code>Faculty Name</code>, <code>Department</code>, <code>Client Name</code>, <code>Activity 1st Year</code>, <code>Activity 1st Remarks</code>, <code>Activity 2nd Year</code>, <code>Activity 2nd Remarks</code>, <code>Activity 3rd Year</code>, <code>Activity 3rd Remarks</code>, <code>Calendar Status</code>, <code>Calendar Remarks</code>, <code>Grievance</code>, <code>Updated At</code>
+              </p>
+              <p class="small-text muted mt-md">
+                <strong>Faculties tab:</strong> <code>Faculty ID</code>, <code>Full Name</code>, <code>Department</code>, <code>Username</code>, <code>Password</code>, <code>Clients</code>, <code>Created At</code>
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
 
     <!-- FACULTY DASHBOARD -->
@@ -345,6 +440,29 @@
         </section>
       </div>
     </main>
+  </div>
+
+  <!-- ADMIN EDIT SUBMISSION MODAL -->
+  <div id="admin-edit-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Edit Faculty Submission</h3>
+          <p id="admin-edit-modal-subtitle" class="muted small-text"></p>
+        </div>
+        <button id="admin-edit-modal-close" type="button" class="btn btn-ghost btn-sm">&times;</button>
+      </div>
+
+      <form id="admin-edit-submission-form" class="stack-md mt-md" novalidate>
+        <input type="hidden" id="admin-edit-report-id" />
+        <div id="admin-edit-clients-container" class="stack-md"></div>
+        <div class="submit-bar mt-md">
+          <p id="admin-edit-error" class="error-text hidden" role="alert"></p>
+          <button id="admin-edit-cancel-btn" type="button" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes to Sheet</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="app.js"></script>
