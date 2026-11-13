@@ -685,7 +685,7 @@ textarea:focus {
 /* Completion Dashboard */
 .progress-summary-grid {
   display: grid;
-  grid-template-columns: 1.35fr 1fr 1fr;
+  grid-template-columns: 1.25fr 1fr 1fr 1fr;
   gap: 0.9rem;
   margin-bottom: 1rem;
 }

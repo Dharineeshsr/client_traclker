@@ -824,7 +824,7 @@
       const found = report.clients.find(
         (c) =>
           c.name.toLowerCase() === collegeName.toLowerCase() &&
-          (c.status || c.activityYears || c.calendarStatus || (c.grievance || "").trim())
+          (c.status || c.activityYears || c.calendarStatus || c.grievanceStatus || (c.grievance || "").trim())
       );
       if (found) {
         const actSummary = computeActivitySummary(found.activityYears, found.status, found.remarks);
@@ -834,6 +834,7 @@
           activityRemarks: found.remarks || "",
           calendarStatus: found.calendarStatus || "not_marked",
           calendarRemarks: found.calendarRemarks || "",
+          grievanceStatus: found.grievanceStatus || (found.grievance ? "yes" : ""),
           grievance: (found.grievance || "").trim()
         };
       }
@@ -845,6 +846,7 @@
       activityRemarks: "",
       calendarStatus: "not_marked",
       calendarRemarks: "",
+      grievanceStatus: "",
       grievance: ""
     };
   }
@@ -883,6 +885,11 @@
 
     const actIncompleteColleges = items.filter((i) => i.activityStatus === "not_completed");
     const calIncompleteColleges = items.filter((i) => i.calendarStatus === "not_completed");
+    const grievYesColleges = items.filter((i) => Boolean((i.grievance || "").trim()));
+    const grievNoColleges = items.filter((i) => i.grievanceStatus === "no");
+    const grievNotMarkedColleges = items.filter(
+      (i) => !i.grievanceStatus && !(i.grievance || "").trim()
+    );
 
     const actIncompleteListHtml = actIncompleteColleges.length
       ? actIncompleteColleges
@@ -917,6 +924,16 @@
             </li>`)
           .join("")
       : `<li class="small-text muted">No incomplete calendar colleges.</li>`;
+
+    const grievYesListHtml = grievYesColleges.length
+      ? grievYesColleges
+          .map((col) => `
+            <li class="incomplete-college-item">
+              <strong>${escapeHtml(col.name)}</strong>
+              <span class="muted" style="font-size:0.75rem;">${escapeHtml(col.grievance || "Grievance Reported")}</span>
+            </li>`)
+          .join("")
+      : `<li class="small-text muted">No grievances reported.</li>`;
 
     const incompleteListHtml = incompleteColleges.length
       ? incompleteColleges
@@ -1043,6 +1060,31 @@
             <ul class="incomplete-colleges-list">${calIncompleteListHtml}</ul>
           </div>
         </div>
+
+        <div class="progress-card">
+          <div class="progress-head">
+            <strong>Grievances Status</strong>
+            <span class="progress-pct">${grievYesColleges.length} / ${total}</span>
+          </div>
+          <div class="progress-meta" style="align-items:center;">
+            <span
+              class="badge badge-warn ${grievYesColleges.length ? "badge-interactive" : ""}"
+              data-toggle-incomplete="grievance"
+              title="${grievYesColleges.length ? "Click down arrow to view reported grievances" : ""}"
+            >
+              ${grievYesColleges.length} Yes ${grievYesColleges.length ? '<span class="badge-arrow" data-arrow="grievance">▼</span>' : ""}
+            </span>
+            <span class="badge badge-success">${grievNoColleges.length} No</span>
+            <span class="badge badge-neutral">${grievNotMarkedColleges.length} Not Marked</span>
+          </div>
+          <div class="incomplete-colleges-dropdown hidden" data-incomplete-popup="grievance">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:0.8rem;color:var(--warn);">Reported Grievances:</strong>
+              <span class="muted" style="font-size:0.75rem;">(${grievYesColleges.length})</span>
+            </div>
+            <ul class="incomplete-colleges-list">${grievYesListHtml}</ul>
+          </div>
+        </div>
       </div>`;
 
     const rowsHtml = items
@@ -1081,9 +1123,11 @@
         }
 
         let grievanceBadge = `<span class="badge badge-neutral">Not Marked</span>`;
-        if (item.grievance.length > 0) {
-          grievanceBadge = `<span class="badge badge-warn">Yes</span>
-            <div class="small-text" style="margin-top:0.3rem;">${escapeHtml(item.grievance)}</div>`;
+        if (item.grievance.length > 0 || item.grievanceStatus === "yes") {
+          grievanceBadge = `<span class="badge badge-warn">Yes</span>` +
+            (item.grievance ? `<div class="small-text" style="margin-top:0.3rem;">${escapeHtml(item.grievance)}</div>` : "");
+        } else if (item.grievanceStatus === "no") {
+          grievanceBadge = `<span class="badge badge-success">No</span>`;
         }
 
         return `
@@ -1478,6 +1522,7 @@
         activityYears: actYears,
         calendarStatus: match ? match.calendarStatus || "" : "",
         calendarRemarks: match ? match.calendarRemarks || "" : "",
+        grievanceStatus: match ? (match.grievanceStatus || (match.grievance ? "yes" : "")) : "",
         grievance: match ? match.grievance || "" : ""
       };
     });
@@ -1485,7 +1530,7 @@
     renderAllFacultyTables();
   }
 
-  function renderAllFacultyTables(invalidActivities = new Set(), invalidCalendar = new Set()) {
+  function renderAllFacultyTables(invalidActivities = new Set(), invalidCalendar = new Set(), invalidGrievances = new Set()) {
     renderActivityYearsTable(invalidActivities);
     renderStatusTable({
       container: el.calendarTableList,
@@ -1494,7 +1539,7 @@
       remarksKey: "calendarRemarks",
       invalidSet: invalidCalendar
     });
-    renderGrievanceTable();
+    renderGrievanceTable(invalidGrievances);
     renderFacultyCompletionDashboard();
   }
 
@@ -1613,7 +1658,7 @@
       const draft = draftClients.find((c) => c.name.toLowerCase() === collegeName.toLowerCase());
       if (draft) {
         const actSummary = computeActivitySummary(draft.activityYears);
-        if (!actSummary.isNotMarked || draft.calendarStatus || (draft.grievance || "").trim()) {
+        if (!actSummary.isNotMarked || draft.calendarStatus || draft.grievanceStatus || (draft.grievance || "").trim()) {
           return {
             name: collegeName,
             activityStatus: actSummary.status,
@@ -1621,6 +1666,7 @@
             activityRemarks: "",
             calendarStatus: draft.calendarStatus || "not_marked",
             calendarRemarks: draft.calendarRemarks || "",
+            grievanceStatus: draft.grievanceStatus || (draft.grievance ? "yes" : ""),
             grievance: (draft.grievance || "").trim()
           };
         }
@@ -1727,27 +1773,55 @@
     });
   }
 
-  function renderGrievanceTable() {
+  function renderGrievanceTable(invalidGrievances = new Set()) {
+    if (!el.grievanceTableList) return;
     if (draftClients.length === 0) {
       el.grievanceTableList.innerHTML = `<div class="empty-state">No clients assigned by Admin yet.</div>`;
       return;
     }
 
     const rowsHtml = draftClients
-      .map(
-        (client, idx) => `
-        <tr>
+      .map((client, idx) => {
+        const isYes = client.grievanceStatus === "yes";
+        const isInvalid = invalidGrievances.has(idx);
+        return `
+        <tr class="${isInvalid ? "invalid" : ""}" data-grievance-row="${idx}">
           <td class="col-client">${escapeHtml(client.name)}</td>
-          <td>
-            <input
-              type="text"
-              data-grievance-idx="${idx}"
-              placeholder="Type grievance for ${escapeHtml(client.name)} (optional)..."
-              value="${escapeHtml(client.grievance)}"
-            />
+          <td class="col-status">
+            <div class="status-group">
+              <label class="choice-card">
+                <input type="radio" name="grievanceStatus-${idx}" value="yes" ${
+                  client.grievanceStatus === "yes" ? "checked" : ""
+                } />
+                <span>Yes</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="grievanceStatus-${idx}" value="no" ${
+                  client.grievanceStatus === "no" ? "checked" : ""
+                } />
+                <span>No</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="grievanceStatus-${idx}" value="" ${
+                  !client.grievanceStatus ? "checked" : ""
+                } />
+                <span class="muted">None / Skip</span>
+              </label>
+            </div>
           </td>
-        </tr>`
-      )
+          <td>
+            <div data-grievance-wrap="${idx}" class="${isYes ? "" : "hidden"}">
+              <input
+                id="grievance-input-${idx}"
+                type="text"
+                placeholder="Type grievance details for ${escapeHtml(client.name)} *"
+                value="${escapeHtml(client.grievance)}"
+              />
+            </div>
+            <span data-grievance-dash="${idx}" class="muted small-text ${isYes ? "hidden" : ""}">—</span>
+          </td>
+        </tr>`;
+      })
       .join("");
 
     el.grievanceTableList.innerHTML = `
@@ -1755,18 +1829,44 @@
         <thead>
           <tr>
             <th>Client</th>
-            <th>Grievance Details</th>
+            <th>Grievance?</th>
+            <th>Grievance Details (if Yes)</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
       </table>`;
 
-    el.grievanceTableList.querySelectorAll("[data-grievance-idx]").forEach((input) => {
-      input.addEventListener("input", () => {
-        const idx = Number(input.dataset.grievanceIdx);
-        draftClients[idx].grievance = input.value;
-        renderFacultyCompletionDashboard();
+    draftClients.forEach((_c, idx) => {
+      const radios = el.grievanceTableList.querySelectorAll(`input[name="grievanceStatus-${idx}"]`);
+      const wrap = el.grievanceTableList.querySelector(`[data-grievance-wrap="${idx}"]`);
+      const dash = el.grievanceTableList.querySelector(`[data-grievance-dash="${idx}"]`);
+      const input = el.grievanceTableList.querySelector(`#grievance-input-${idx}`);
+      const row = el.grievanceTableList.querySelector(`[data-grievance-row="${idx}"]`);
+
+      radios.forEach((radio) => {
+        radio.addEventListener("change", () => {
+          draftClients[idx].grievanceStatus = radio.value;
+          const isYes = radio.value === "yes";
+          if (wrap) wrap.classList.toggle("hidden", !isYes);
+          if (dash) dash.classList.toggle("hidden", isYes);
+          if (!isYes) {
+            draftClients[idx].grievance = "";
+            if (input) input.value = "";
+            if (row) row.classList.remove("invalid");
+          }
+          renderFacultyCompletionDashboard();
+        });
       });
+
+      if (input) {
+        input.addEventListener("input", () => {
+          draftClients[idx].grievance = input.value;
+          if (input.value.trim() && row) {
+            row.classList.remove("invalid");
+          }
+          renderFacultyCompletionDashboard();
+        });
+      }
     });
   }
 
@@ -1778,19 +1878,25 @@
     const date = el.reportDate.value || todayISO();
     const invalidActivities = new Set();
     const invalidCalendar = new Set();
+    const invalidGrievances = new Set();
     const errors = [];
 
     // Find colleges where faculty actually selected a status or typed a grievance
     const markedColleges = draftClients.filter((c) => {
       const actSummary = computeActivitySummary(c.activityYears);
-      return !actSummary.isNotMarked || Boolean(c.calendarStatus) || Boolean((c.grievance || "").trim());
+      return (
+        !actSummary.isNotMarked ||
+        Boolean(c.calendarStatus) ||
+        Boolean(c.grievanceStatus) ||
+        Boolean((c.grievance || "").trim())
+      );
     });
 
     if (markedColleges.length === 0) {
       errors.push("Please mark at least one college before submitting.");
     }
 
-    // Only validate remarks for colleges marked as not_completed
+    // Only validate remarks for colleges marked as not_completed or grievance marked yes
     draftClients.forEach((c, idx) => {
       ACTIVITY_YEARS.forEach((y) => {
         const yr = c.activityYears && c.activityYears[y.key];
@@ -1804,10 +1910,15 @@
         invalidCalendar.add(idx);
         errors.push(`Add Calendar remarks for "${c.name}" because it is marked Not Completed.`);
       }
+
+      if (c.grievanceStatus === "yes" && !c.grievance.trim()) {
+        invalidGrievances.add(idx);
+        errors.push(`Add grievance details for "${c.name}" because Grievance is marked Yes.`);
+      }
     });
 
     if (errors.length > 0) {
-      renderAllFacultyTables(invalidActivities, invalidCalendar);
+      renderAllFacultyTables(invalidActivities, invalidCalendar, invalidGrievances);
       el.facultyFormError.textContent = errors[0];
       el.facultyFormError.classList.remove("hidden");
       return;
@@ -1848,7 +1959,8 @@
           },
           calendarStatus: c.calendarStatus || "",
           calendarRemarks: c.calendarStatus === "not_completed" ? c.calendarRemarks.trim() : "",
-          grievance: (c.grievance || "").trim()
+          grievanceStatus: c.grievanceStatus || (c.grievance.trim() ? "yes" : ""),
+          grievance: c.grievanceStatus === "yes" ? c.grievance.trim() : ""
         };
       }),
       updatedAt: new Date().toISOString()
