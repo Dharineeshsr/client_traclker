@@ -143,7 +143,10 @@
       trainingDetails: [
         {
           id: "tr-1",
+          trainingType: "online",
           duration: "3 Days",
+          startDate: "",
+          endDate: "",
           time: "09:30 AM - 04:30 PM",
           collegeName: "NPR",
           year: "3rd Year",
@@ -153,7 +156,10 @@
         },
         {
           id: "tr-2",
+          trainingType: "online",
           duration: "5 Days",
+          startDate: "",
+          endDate: "",
           time: "10:00 AM - 04:00 PM",
           collegeName: "AVS",
           year: "2nd Year",
@@ -163,12 +169,28 @@
         },
         {
           id: "tr-3",
+          trainingType: "online",
           duration: "2 Days",
+          startDate: "",
+          endDate: "",
           time: "09:00 AM - 03:00 PM",
           collegeName: "SINCET",
           year: "1st Year",
           training: "Soft Skills & Aptitude",
           strength: "150",
+          createdAt: today
+        },
+        {
+          id: "tr-4",
+          trainingType: "offline",
+          duration: "4 Days",
+          startDate: today,
+          endDate: today,
+          time: "09:30 AM - 04:30 PM",
+          collegeName: "IFET",
+          year: "3rd Year",
+          training: "Embedded Systems & IoT",
+          strength: "80",
           createdAt: today
         }
       ],
@@ -286,6 +308,16 @@
     adminTrainingSampleBtn: document.getElementById("admin-training-sample-btn"),
     adminAddTrainingForm: document.getElementById("admin-add-training-form"),
     trDuration: document.getElementById("tr-duration"),
+    trStartDate: document.getElementById("tr-start-date"),
+    trEndDate: document.getElementById("tr-end-date"),
+    adminTrStartDateWrap: document.getElementById("admin-tr-start-date-wrap"),
+    adminTrEndDateWrap: document.getElementById("admin-tr-end-date-wrap"),
+    adminTrainingFormHeading: document.getElementById("admin-training-form-heading"),
+    adminTrainingFormSub: document.getElementById("admin-training-form-sub"),
+    adminTrainingTableHeading: document.getElementById("admin-training-table-heading"),
+    adminCountOnlinePill: document.getElementById("admin-count-online-pill"),
+    adminCountOfflinePill: document.getElementById("admin-count-offline-pill"),
+    adminTrainingModeBtns: document.querySelectorAll("[data-admin-training-mode]"),
     trTime: document.getElementById("tr-time"),
     trCollege: document.getElementById("tr-college"),
     trYear: document.getElementById("tr-year"),
@@ -296,8 +328,19 @@
     adminTrainingTableContainer: document.getElementById("admin-training-table-container"),
     facTrainingFileInput: document.getElementById("fac-training-file-input"),
     facTrainingExportBtn: document.getElementById("fac-training-export-btn"),
+    facTrainingSampleBtn: document.getElementById("fac-training-sample-btn"),
     facAddTrainingForm: document.getElementById("fac-add-training-form"),
     facTrDuration: document.getElementById("fac-tr-duration"),
+    facTrStartDate: document.getElementById("fac-tr-start-date"),
+    facTrEndDate: document.getElementById("fac-tr-end-date"),
+    facTrStartDateWrap: document.getElementById("fac-tr-start-date-wrap"),
+    facTrEndDateWrap: document.getElementById("fac-tr-end-date-wrap"),
+    facTrainingFormHeading: document.getElementById("fac-training-form-heading"),
+    facTrainingFormSub: document.getElementById("fac-training-form-sub"),
+    facTrainingTableHeading: document.getElementById("fac-training-table-heading"),
+    facCountOnlinePill: document.getElementById("fac-count-online-pill"),
+    facCountOfflinePill: document.getElementById("fac-count-offline-pill"),
+    facTrainingModeBtns: document.querySelectorAll("[data-fac-training-mode]"),
     facTrTime: document.getElementById("fac-tr-time"),
     facTrCollege: document.getElementById("fac-tr-college"),
     facTrYear: document.getElementById("fac-tr-year"),
@@ -2974,36 +3017,112 @@
   }
 
   // ==========================================
-  // TRAINING DETAILS (IMPORT, EXPORT, CRUD)
+  // TRAINING DETAILS (ONLINE & OFFLINE)
   // ==========================================
+  let adminActiveTrainingMode = "online"; // "online" | "offline"
+  let facActiveTrainingMode = "online";   // "online" | "offline"
+
   function ensureTrainingArray() {
     if (!Array.isArray(state.trainingDetails)) {
       state.trainingDetails = [];
+    }
+    // Backward compatibility: ensure each entry has trainingType
+    state.trainingDetails.forEach((t) => {
+      if (!t.trainingType) t.trainingType = "online";
+      if (t.startDate === undefined) t.startDate = "";
+      if (t.endDate === undefined) t.endDate = "";
+    });
+  }
+
+  function updateTrainingTabUI({ isAdmin = false }) {
+    ensureTrainingArray();
+    const mode = isAdmin ? adminActiveTrainingMode : facActiveTrainingMode;
+
+    const onlineCount = state.trainingDetails.filter((t) => (t.trainingType || "online") === "online").length;
+    const offlineCount = state.trainingDetails.filter((t) => t.trainingType === "offline").length;
+
+    if (isAdmin) {
+      if (el.adminCountOnlinePill) el.adminCountOnlinePill.textContent = onlineCount;
+      if (el.adminCountOfflinePill) el.adminCountOfflinePill.textContent = offlineCount;
+      if (el.adminTrainingModeBtns) {
+        el.adminTrainingModeBtns.forEach((btn) => {
+          btn.classList.toggle("active", btn.getAttribute("data-admin-training-mode") === mode);
+        });
+      }
+      if (el.adminTrainingFormHeading) {
+        el.adminTrainingFormHeading.textContent = mode === "offline" ? "Add Offline Training Row" : "Add Online Training Row";
+      }
+      if (el.adminTrainingFormSub) {
+        el.adminTrainingFormSub.textContent = mode === "offline"
+          ? "Duration, Start Date, End Date, Time, College Name, Year, Training, Strength"
+          : "Duration, Time, College Name, Year, Training, Strength";
+      }
+      if (el.adminTrainingTableHeading) {
+        el.adminTrainingTableHeading.textContent = mode === "offline" ? "Offline Training Directory" : "Online Training Directory";
+      }
+      if (el.adminTrStartDateWrap) el.adminTrStartDateWrap.classList.toggle("hidden", mode !== "offline");
+      if (el.adminTrEndDateWrap) el.adminTrEndDateWrap.classList.toggle("hidden", mode !== "offline");
+      if (el.trStartDate) el.trStartDate.required = mode === "offline";
+      if (el.trEndDate) el.trEndDate.required = mode === "offline";
+    } else {
+      if (el.facCountOnlinePill) el.facCountOnlinePill.textContent = onlineCount;
+      if (el.facCountOfflinePill) el.facCountOfflinePill.textContent = offlineCount;
+      if (el.facTrainingModeBtns) {
+        el.facTrainingModeBtns.forEach((btn) => {
+          btn.classList.toggle("active", btn.getAttribute("data-fac-training-mode") === mode);
+        });
+      }
+      if (el.facTrainingFormHeading) {
+        el.facTrainingFormHeading.textContent = mode === "offline" ? "Add Offline Training Entry" : "Add Online Training Entry";
+      }
+      if (el.facTrainingFormSub) {
+        el.facTrainingFormSub.textContent = mode === "offline"
+          ? "Duration, Start Date, End Date, Time, College Name, Year, Training, Strength"
+          : "Duration, Time, College Name, Year, Training, Strength";
+      }
+      if (el.facTrainingTableHeading) {
+        el.facTrainingTableHeading.textContent = mode === "offline" ? "Offline Training Directory" : "Online Training Directory";
+      }
+      if (el.facTrStartDateWrap) el.facTrStartDateWrap.classList.toggle("hidden", mode !== "offline");
+      if (el.facTrEndDateWrap) el.facTrEndDateWrap.classList.toggle("hidden", mode !== "offline");
+      if (el.facTrStartDate) el.facTrStartDate.required = mode === "offline";
+      if (el.facTrEndDate) el.facTrEndDate.required = mode === "offline";
     }
   }
 
   function renderTrainingTable({ isAdmin = false } = {}) {
     ensureTrainingArray();
+    const mode = isAdmin ? adminActiveTrainingMode : facActiveTrainingMode;
+    updateTrainingTabUI({ isAdmin });
+
     const container = isAdmin ? el.adminTrainingTableContainer : el.facTrainingTableContainer;
     const countPill = isAdmin ? el.adminTrainingCount : el.facTrainingCount;
     const searchInput = isAdmin ? el.adminTrainingSearch : el.facTrainingSearch;
     if (!container) return;
 
     const query = searchInput ? (searchInput.value || "").trim().toLowerCase() : "";
-    const list = state.trainingDetails.filter((item) => {
-      if (!query) return true;
-      const combined = `${item.collegeName} ${item.training} ${item.year} ${item.duration} ${item.time} ${item.strength}`.toLowerCase();
-      return combined.includes(query);
-    });
+    const list = state.trainingDetails
+      .filter((item) => (item.trainingType || "online") === mode)
+      .filter((item) => {
+        if (!query) return true;
+        const combined = `${item.collegeName} ${item.training} ${item.year} ${item.duration} ${item.startDate || ""} ${item.endDate || ""} ${item.time} ${item.strength}`.toLowerCase();
+        return combined.includes(query);
+      });
 
     if (countPill) {
       countPill.textContent = `${list.length} ${list.length === 1 ? "Entry" : "Entries"}`;
     }
 
     if (list.length === 0) {
-      container.innerHTML = `<div class="empty-state">${query ? "No training records match your search." : "No training details recorded yet. Add one using the form above or import from Excel."}</div>`;
+      container.innerHTML = `<div class="empty-state">${
+        query
+          ? "No training records match your search."
+          : `No ${mode === "offline" ? "offline" : "online"} training details recorded yet. Add one using the form above or import from Excel.`
+      }</div>`;
       return;
     }
+
+    const isOffline = mode === "offline";
 
     const rowsHtml = list
       .map((item, idx) => `
@@ -3013,6 +3132,18 @@
             <div data-view-field="${escapeHtml(item.id)}-duration" style="font-weight:600;">${escapeHtml(item.duration)}</div>
             <input type="text" class="hidden" data-edit-field="${escapeHtml(item.id)}-duration" value="${escapeHtml(item.duration)}" style="padding:0.25rem 0.4rem;font-size:0.85rem;" />
           </td>
+          ${
+            isOffline
+              ? `<td>
+                  <div data-view-field="${escapeHtml(item.id)}-startdate" style="font-size:0.88rem;white-space:nowrap;">${escapeHtml(item.startDate || "—")}</div>
+                  <input type="date" class="hidden" data-edit-field="${escapeHtml(item.id)}-startdate" value="${escapeHtml(item.startDate || "")}" style="padding:0.2rem 0.35rem;font-size:0.85rem;" />
+                </td>
+                <td>
+                  <div data-view-field="${escapeHtml(item.id)}-enddate" style="font-size:0.88rem;white-space:nowrap;">${escapeHtml(item.endDate || "—")}</div>
+                  <input type="date" class="hidden" data-edit-field="${escapeHtml(item.id)}-enddate" value="${escapeHtml(item.endDate || "")}" style="padding:0.2rem 0.35rem;font-size:0.85rem;" />
+                </td>`
+              : ""
+          }
           <td>
             <div data-view-field="${escapeHtml(item.id)}-time">${escapeHtml(item.time)}</div>
             <input type="text" class="hidden" data-edit-field="${escapeHtml(item.id)}-time" value="${escapeHtml(item.time)}" style="padding:0.25rem 0.4rem;font-size:0.85rem;" />
@@ -3052,6 +3183,7 @@
           <tr>
             <th>#</th>
             <th>Duration</th>
+            ${isOffline ? `<th>Start Date</th><th>End Date</th>` : ""}
             <th>Time</th>
             <th>College Name</th>
             <th>Year</th>
@@ -3067,21 +3199,21 @@
     container.querySelectorAll("[data-training-edit]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-training-edit");
-        toggleTrainingInlineEdit(container, id, true);
+        toggleTrainingInlineEdit(container, id, true, isOffline);
       });
     });
 
     container.querySelectorAll("[data-training-cancel]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-training-cancel");
-        toggleTrainingInlineEdit(container, id, false);
+        toggleTrainingInlineEdit(container, id, false, isOffline);
       });
     });
 
     container.querySelectorAll("[data-training-save]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-training-save");
-        saveTrainingInlineEdit(container, id, isAdmin);
+        saveTrainingInlineEdit(container, id, isAdmin, isOffline);
       });
     });
 
@@ -3093,8 +3225,11 @@
     });
   }
 
-  function toggleTrainingInlineEdit(container, id, isEditing) {
+  function toggleTrainingInlineEdit(container, id, isEditing, isOffline) {
     const fields = ["duration", "time", "college", "year", "training", "strength"];
+    if (isOffline) {
+      fields.push("startdate", "enddate");
+    }
     fields.forEach((f) => {
       const viewEl = container.querySelector(`[data-view-field="${id}-${f}"]`);
       const editEl = container.querySelector(`[data-edit-field="${id}-${f}"]`);
@@ -3112,7 +3247,7 @@
     }
   }
 
-  function saveTrainingInlineEdit(container, id, isAdmin) {
+  function saveTrainingInlineEdit(container, id, isAdmin, isOffline) {
     const item = state.trainingDetails.find((t) => t.id === id);
     if (!item) return;
 
@@ -3122,6 +3257,8 @@
     const yearInput = container.querySelector(`[data-edit-field="${id}-year"]`);
     const trInput = container.querySelector(`[data-edit-field="${id}-training"]`);
     const strInput = container.querySelector(`[data-edit-field="${id}-strength"]`);
+    const sDateInput = container.querySelector(`[data-edit-field="${id}-startdate"]`);
+    const eDateInput = container.querySelector(`[data-edit-field="${id}-enddate"]`);
 
     if (durInput) item.duration = durInput.value.trim();
     if (timeInput) item.time = timeInput.value.trim();
@@ -3129,6 +3266,10 @@
     if (yearInput) item.year = yearInput.value.trim();
     if (trInput) item.training = trInput.value.trim();
     if (strInput) item.strength = strInput.value.trim();
+    if (isOffline) {
+      if (sDateInput) item.startDate = sDateInput.value.trim();
+      if (eDateInput) item.endDate = eDateInput.value.trim();
+    }
 
     saveState(state);
     renderTrainingTable({ isAdmin });
@@ -3162,7 +3303,10 @@
     ensureTrainingArray();
     const newRow = {
       id: "tr-" + Date.now(),
+      trainingType: payload.trainingType || "online",
       duration: payload.duration,
+      startDate: payload.startDate || "",
+      endDate: payload.endDate || "",
       time: payload.time,
       collegeName: payload.collegeName,
       year: payload.year,
@@ -3173,7 +3317,7 @@
     state.trainingDetails.unshift(newRow);
     saveState(state);
     renderTrainingTable({ isAdmin });
-    showToast(`Added training for "${newRow.collegeName}".`);
+    showToast(`Added ${newRow.trainingType} training for "${newRow.collegeName}".`);
 
     sheetPost({ action: "saveTrainingRow", trainingRow: newRow })
       .then((res) => {
@@ -3182,12 +3326,42 @@
       .catch((err) => showToast(`Sheet sync error: ${err.message}`));
   }
 
+  // Hook tab switching for Admin
+  if (el.adminTrainingModeBtns) {
+    el.adminTrainingModeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-admin-training-mode");
+        if (mode && mode !== adminActiveTrainingMode) {
+          adminActiveTrainingMode = mode;
+          renderTrainingTable({ isAdmin: true });
+        }
+      });
+    });
+  }
+
+  // Hook tab switching for Faculty
+  if (el.facTrainingModeBtns) {
+    el.facTrainingModeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-fac-training-mode");
+        if (mode && mode !== facActiveTrainingMode) {
+          facActiveTrainingMode = mode;
+          renderTrainingTable({ isAdmin: false });
+        }
+      });
+    });
+  }
+
   // Hook manual form submissions
   if (el.adminAddTrainingForm) {
     el.adminAddTrainingForm.addEventListener("submit", (e) => {
       e.preventDefault();
+      const mode = adminActiveTrainingMode;
       addTrainingManual({
+        trainingType: mode,
         duration: el.trDuration.value.trim(),
+        startDate: mode === "offline" && el.trStartDate ? el.trStartDate.value.trim() : "",
+        endDate: mode === "offline" && el.trEndDate ? el.trEndDate.value.trim() : "",
         time: el.trTime.value.trim(),
         collegeName: el.trCollege.value.trim(),
         year: el.trYear.value.trim(),
@@ -3195,14 +3369,19 @@
         strength: el.trStrength.value.trim()
       }, true);
       el.adminAddTrainingForm.reset();
+      updateTrainingTabUI({ isAdmin: true });
     });
   }
 
   if (el.facAddTrainingForm) {
     el.facAddTrainingForm.addEventListener("submit", (e) => {
       e.preventDefault();
+      const mode = facActiveTrainingMode;
       addTrainingManual({
+        trainingType: mode,
         duration: el.facTrDuration.value.trim(),
+        startDate: mode === "offline" && el.facTrStartDate ? el.facTrStartDate.value.trim() : "",
+        endDate: mode === "offline" && el.facTrEndDate ? el.facTrEndDate.value.trim() : "",
         time: el.facTrTime.value.trim(),
         collegeName: el.facTrCollege.value.trim(),
         year: el.facTrYear.value.trim(),
@@ -3210,6 +3389,7 @@
         strength: el.facTrStrength.value.trim()
       }, false);
       el.facAddTrainingForm.reset();
+      updateTrainingTabUI({ isAdmin: false });
     });
   }
 
@@ -3222,27 +3402,52 @@
   }
 
   // Excel Export
-  function exportTrainingToExcel() {
+  function exportTrainingToExcel(forMode = null) {
     ensureTrainingArray();
     if (!window.XLSX) {
       showToast("Excel library not loaded.");
       return;
     }
 
-    const data = state.trainingDetails.map((t) => ({
-      Duration: t.duration,
-      Time: t.time,
-      "College Name": t.collegeName,
-      Year: t.year,
-      Training: t.training,
-      Strength: t.strength
-    }));
+    const mode = forMode || adminActiveTrainingMode || "online";
+    const userRole = currentUser() ? currentUser().role : "admin";
+    const activeMode = userRole === "faculty" ? facActiveTrainingMode : adminActiveTrainingMode;
+    const exportMode = forMode || activeMode;
 
-    const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Training Details");
+
+    // Export Online Sheet
+    const onlineData = state.trainingDetails
+      .filter((t) => (t.trainingType || "online") === "online")
+      .map((t) => ({
+        Duration: t.duration,
+        Time: t.time,
+        "College Name": t.collegeName,
+        Year: t.year,
+        Training: t.training,
+        Strength: t.strength
+      }));
+    const wsOnline = XLSX.utils.json_to_sheet(onlineData);
+    XLSX.utils.book_append_sheet(workbook, wsOnline, "Online Training");
+
+    // Export Offline Sheet
+    const offlineData = state.trainingDetails
+      .filter((t) => t.trainingType === "offline")
+      .map((t) => ({
+        Duration: t.duration,
+        "Start Date": t.startDate || "",
+        "End Date": t.endDate || "",
+        Time: t.time,
+        "College Name": t.collegeName,
+        Year: t.year,
+        Training: t.training,
+        Strength: t.strength
+      }));
+    const wsOffline = XLSX.utils.json_to_sheet(offlineData);
+    XLSX.utils.book_append_sheet(workbook, wsOffline, "Offline Training");
+
     XLSX.writeFile(workbook, `Training_Details_${todayISO()}.xlsx`);
-    showToast("Downloaded Training_Details.xlsx!");
+    showToast("Downloaded Training_Details.xlsx with Online & Offline tabs!");
   }
 
   function downloadSampleTemplate() {
@@ -3250,7 +3455,9 @@
       showToast("Excel library not loaded.");
       return;
     }
-    const sample = [
+    const workbook = XLSX.utils.book_new();
+
+    const sampleOnline = [
       {
         Duration: "3 Days",
         Time: "09:30 AM - 04:30 PM",
@@ -3268,16 +3475,42 @@
         Strength: "95"
       }
     ];
-    const ws = XLSX.utils.json_to_sheet(sample);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Template");
-    XLSX.writeFile(wb, "Training_Template_Sample.xlsx");
+    const wsOnline = XLSX.utils.json_to_sheet(sampleOnline);
+    XLSX.utils.book_append_sheet(workbook, wsOnline, "Online Training");
+
+    const sampleOffline = [
+      {
+        Duration: "4 Days",
+        "Start Date": todayISO(),
+        "End Date": todayISO(),
+        Time: "09:30 AM - 04:30 PM",
+        "College Name": "IFET",
+        Year: "3rd Year",
+        Training: "Embedded Systems & IoT",
+        Strength: "80"
+      },
+      {
+        Duration: "2 Days",
+        "Start Date": todayISO(),
+        "End Date": todayISO(),
+        Time: "10:00 AM - 03:00 PM",
+        "College Name": "SINCET",
+        Year: "1st Year",
+        Training: "Aptitude & Soft Skills",
+        Strength: "140"
+      }
+    ];
+    const wsOffline = XLSX.utils.json_to_sheet(sampleOffline);
+    XLSX.utils.book_append_sheet(workbook, wsOffline, "Offline Training");
+
+    XLSX.writeFile(workbook, "Training_Template_Sample.xlsx");
     showToast("Downloaded Training_Template_Sample.xlsx!");
   }
 
-  if (el.adminTrainingExportBtn) el.adminTrainingExportBtn.addEventListener("click", exportTrainingToExcel);
-  if (el.facTrainingExportBtn) el.facTrainingExportBtn.addEventListener("click", exportTrainingToExcel);
+  if (el.adminTrainingExportBtn) el.adminTrainingExportBtn.addEventListener("click", () => exportTrainingToExcel());
+  if (el.facTrainingExportBtn) el.facTrainingExportBtn.addEventListener("click", () => exportTrainingToExcel());
   if (el.adminTrainingSampleBtn) el.adminTrainingSampleBtn.addEventListener("click", downloadSampleTemplate);
+  if (el.facTrainingSampleBtn) el.facTrainingSampleBtn.addEventListener("click", downloadSampleTemplate);
 
   // Excel Import
   function handleExcelImport(file, isAdmin) {
@@ -3292,43 +3525,54 @@
       try {
         const data = new Uint8Array(e.target.result);
         const workbook = XLSX.read(data, { type: "array" });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const rows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-
-        if (!Array.isArray(rows) || rows.length === 0) {
-          showToast("Imported file is empty or has no readable rows.");
-          return;
-        }
 
         ensureTrainingArray();
         let addedCount = 0;
         const newRows = [];
 
-        rows.forEach((row, i) => {
-          // Normalize column names
-          const duration = row["Duration"] || row["duration"] || "";
-          const time = row["Time"] || row["time"] || "";
-          const collegeName = row["College Name"] || row["College"] || row["collegeName"] || row["college"] || "";
-          const year = row["Year"] || row["year"] || "";
-          const training = row["Training"] || row["training"] || "";
-          const strength = row["Strength"] || row["strength"] || "";
+        workbook.SheetNames.forEach((sheetName) => {
+          const lowerName = sheetName.toLowerCase();
+          const sheetMode = lowerName.includes("offline") ? "offline" : lowerName.includes("online") ? "online" : (isAdmin ? adminActiveTrainingMode : facActiveTrainingMode);
+          const worksheet = workbook.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
 
-          if (collegeName || training) {
-            const entry = {
-              id: "tr-import-" + Date.now() + "-" + i,
-              duration: String(duration).trim(),
-              time: String(time).trim(),
-              collegeName: String(collegeName).trim(),
-              year: String(year).trim(),
-              training: String(training).trim(),
-              strength: String(strength).trim(),
-              createdAt: todayISO()
-            };
-            newRows.push(entry);
-            state.trainingDetails.push(entry);
-            addedCount++;
-          }
+          if (!Array.isArray(rows)) return;
+
+          rows.forEach((row, i) => {
+            const duration = row["Duration"] || row["duration"] || "";
+            const time = row["Time"] || row["time"] || "";
+            const collegeName = row["College Name"] || row["College"] || row["collegeName"] || row["college"] || "";
+            const year = row["Year"] || row["year"] || "";
+            const training = row["Training"] || row["training"] || "";
+            const strength = row["Strength"] || row["strength"] || "";
+            const typeCol = row["Type"] || row["Training Type"] || row["type"] || row["trainingType"] || "";
+            const startDate = row["Start Date"] || row["StartDate"] || row["start_date"] || row["startDate"] || "";
+            const endDate = row["End Date"] || row["EndDate"] || row["end_date"] || row["endDate"] || "";
+
+            let resolvedType = sheetMode;
+            if (String(typeCol).toLowerCase().includes("offline")) resolvedType = "offline";
+            else if (String(typeCol).toLowerCase().includes("online")) resolvedType = "online";
+            else if (startDate || endDate) resolvedType = "offline";
+
+            if (collegeName || training) {
+              const entry = {
+                id: "tr-import-" + Date.now() + "-" + i + "-" + Math.random().toString(36).substr(2, 3),
+                trainingType: resolvedType,
+                duration: String(duration).trim(),
+                startDate: String(startDate).trim(),
+                endDate: String(endDate).trim(),
+                time: String(time).trim(),
+                collegeName: String(collegeName).trim(),
+                year: String(year).trim(),
+                training: String(training).trim(),
+                strength: String(strength).trim(),
+                createdAt: todayISO()
+              };
+              newRows.push(entry);
+              state.trainingDetails.push(entry);
+              addedCount++;
+            }
+          });
         });
 
         if (addedCount > 0) {
@@ -3342,7 +3586,7 @@
             })
             .catch((err) => showToast(`Sheet bulk sync error: ${err.message}`));
         } else {
-          showToast("No valid rows found. Ensure columns: Duration, Time, College Name, Year, Training, Strength.");
+          showToast("No valid rows found. Ensure columns match the template.");
         }
       } catch (err) {
         showToast("Excel read error: " + err.message);

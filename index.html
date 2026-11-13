@@ -345,7 +345,7 @@
           <div class="page-head">
             <div>
               <h2>Training Details</h2>
-              <p class="muted">Training offered to client colleges. Import from Excel, export to Excel, or manually enter rows.</p>
+              <p class="muted">Online &amp; Offline training offered to client colleges. Import from Excel, export to Excel, or manually enter rows.</p>
             </div>
             <div class="filters">
               <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
@@ -357,13 +357,35 @@
             </div>
           </div>
 
+          <!-- Sub-mode Navigation: Online vs Offline -->
+          <div class="tabs inline-tabs mb-lg" style="display:flex;gap:0.6rem;align-items:center;">
+            <button type="button" class="training-tab-btn active" data-admin-training-mode="online">
+              <span>🌐 Online Training</span>
+              <span id="admin-count-online-pill" class="badge-count">0</span>
+            </button>
+            <button type="button" class="training-tab-btn" data-admin-training-mode="offline">
+              <span>🏫 Offline Training</span>
+              <span id="admin-count-offline-pill" class="badge-count">0</span>
+            </button>
+          </div>
+
+          <!-- Add Form Card -->
           <div class="card mb-lg">
-            <h3>Add New Training Row</h3>
-            <p class="muted small-text">Duration, Time, College Name, Year, Training, Strength</p>
-            <form id="admin-add-training-form" class="mt-md" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:0.6rem;align-items:flex-end;">
+            <h3 id="admin-training-form-heading">Add Online Training Row</h3>
+            <p id="admin-training-form-sub" class="muted small-text">Duration, Time, College Name, Year, Training, Strength</p>
+            <form id="admin-add-training-form" class="mt-md" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(135px, 1fr));gap:0.6rem;align-items:flex-end;">
               <div class="field">
                 <label for="tr-duration">Duration</label>
                 <input id="tr-duration" type="text" placeholder="e.g. 3 Days / 30 hrs" required />
+              </div>
+              <!-- Offline Dates (hidden in Online mode) -->
+              <div id="admin-tr-start-date-wrap" class="field hidden">
+                <label for="tr-start-date">Start Date</label>
+                <input id="tr-start-date" type="date" />
+              </div>
+              <div id="admin-tr-end-date-wrap" class="field hidden">
+                <label for="tr-end-date">End Date</label>
+                <input id="tr-end-date" type="date" />
               </div>
               <div class="field">
                 <label for="tr-time">Time</label>
@@ -385,14 +407,14 @@
                 <label for="tr-strength">Strength</label>
                 <input id="tr-strength" type="text" placeholder="e.g. 120" required />
               </div>
-              <button type="submit" class="btn btn-primary" style="height:38px;">+ Add Training</button>
+              <button type="submit" id="admin-training-add-btn" class="btn btn-primary" style="height:38px;">+ Add Training</button>
             </form>
           </div>
 
           <div class="card">
             <div class="card-head wrap">
               <div>
-                <h3>All Training Details</h3>
+                <h3 id="admin-training-table-heading">Online Training Directory</h3>
                 <p class="muted small-text">Search, edit inline, or delete entries.</p>
               </div>
               <div class="filters">
@@ -510,23 +532,47 @@
           <div class="page-head">
             <div>
               <h2>Training Details</h2>
-              <p class="muted">Training offered to client colleges. View, search, export to Excel, or add new records.</p>
+              <p class="muted">Online &amp; Offline training offered to client colleges. View, search, export to Excel, or add new records.</p>
             </div>
             <div class="filters">
               <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
-                📥 Import Excel
+                📥 Import Excel (.xlsx / .csv)
                 <input type="file" id="fac-training-file-input" accept=".xlsx,.xls,.csv" class="hidden" />
               </label>
               <button id="fac-training-export-btn" type="button" class="btn btn-ghost btn-sm">📤 Export Excel</button>
+              <button id="fac-training-sample-btn" type="button" class="btn btn-ghost btn-sm">📄 Sample Template</button>
             </div>
           </div>
 
+          <!-- Sub-mode Navigation: Online vs Offline -->
+          <div class="tabs inline-tabs mb-lg" style="display:flex;gap:0.6rem;align-items:center;">
+            <button type="button" class="training-tab-btn active" data-fac-training-mode="online">
+              <span>🌐 Online Training</span>
+              <span id="fac-count-online-pill" class="badge-count">0</span>
+            </button>
+            <button type="button" class="training-tab-btn" data-fac-training-mode="offline">
+              <span>🏫 Offline Training</span>
+              <span id="fac-count-offline-pill" class="badge-count">0</span>
+            </button>
+          </div>
+
+          <!-- Add Form Card -->
           <div class="card mb-lg">
-            <h3>Add Training Entry</h3>
+            <h3 id="fac-training-form-heading">Add Online Training Entry</h3>
+            <p id="fac-training-form-sub" class="muted small-text">Duration, Time, College Name, Year, Training, Strength</p>
             <form id="fac-add-training-form" class="mt-md" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:0.6rem;align-items:flex-end;">
               <div class="field">
                 <label for="fac-tr-duration">Duration</label>
                 <input id="fac-tr-duration" type="text" placeholder="e.g. 5 Days" required />
+              </div>
+              <!-- Offline Dates (hidden in Online mode) -->
+              <div id="fac-tr-start-date-wrap" class="field hidden">
+                <label for="fac-tr-start-date">Start Date</label>
+                <input id="fac-tr-start-date" type="date" />
+              </div>
+              <div id="fac-tr-end-date-wrap" class="field hidden">
+                <label for="fac-tr-end-date">End Date</label>
+                <input id="fac-tr-end-date" type="date" />
               </div>
               <div class="field">
                 <label for="fac-tr-time">Time</label>
@@ -548,14 +594,15 @@
                 <label for="fac-tr-strength">Strength</label>
                 <input id="fac-tr-strength" type="text" placeholder="e.g. 95" required />
               </div>
-              <button type="submit" class="btn btn-primary" style="height:38px;">+ Add</button>
+              <button type="submit" id="fac-training-add-btn" class="btn btn-primary" style="height:38px;">+ Add Training</button>
             </form>
           </div>
 
           <div class="card">
             <div class="card-head wrap">
               <div>
-                <h3>Offered Training Directory</h3>
+                <h3 id="fac-training-table-heading">Online Training Directory</h3>
+                <p class="muted small-text">Search, edit inline, or delete entries.</p>
               </div>
               <div class="filters">
                 <input id="fac-training-search" type="text" placeholder="Search college, training..." style="max-width:240px;" />

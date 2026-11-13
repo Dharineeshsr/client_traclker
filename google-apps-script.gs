@@ -47,7 +47,10 @@ const FACULTIES_HEADERS = [
 
 const TRAINING_HEADERS = [
   "ID",
+  "Type",
   "Duration",
+  "Start Date",
+  "End Date",
   "Time",
   "College Name",
   "Year",
@@ -92,9 +95,10 @@ function initSheets_() {
   // Seed sample training data if Training tab only has header row
   if (trainSheet.getLastRow() === 1) {
     const now = new Date().toISOString();
-    trainSheet.appendRow(["tr-1", "3 Days", "09:30 AM - 04:30 PM", "NPR", "3rd Year", "Full Stack Web Development", "120", now]);
-    trainSheet.appendRow(["tr-2", "5 Days", "10:00 AM - 04:00 PM", "AVS", "2nd Year", "Python & Data Science", "90", now]);
-    trainSheet.appendRow(["tr-3", "2 Days", "09:00 AM - 03:00 PM", "SINCET", "1st Year", "Soft Skills & Aptitude", "150", now]);
+    trainSheet.appendRow(["tr-1", "online", "3 Days", "", "", "09:30 AM - 04:30 PM", "NPR", "3rd Year", "Full Stack Web Development", "120", now]);
+    trainSheet.appendRow(["tr-2", "online", "5 Days", "", "", "10:00 AM - 04:00 PM", "AVS", "2nd Year", "Python & Data Science", "90", now]);
+    trainSheet.appendRow(["tr-3", "online", "2 Days", "", "", "09:00 AM - 03:00 PM", "SINCET", "1st Year", "Soft Skills & Aptitude", "150", now]);
+    trainSheet.appendRow(["tr-4", "offline", "4 Days", "2026-11-15", "2026-11-18", "09:30 AM - 04:30 PM", "IFET", "3rd Year", "Embedded Systems & IoT", "80", now]);
   }
 
   return { subSheet, facSheet, trainSheet };
@@ -132,17 +136,41 @@ function readAllData_() {
   const trainingDetails = [];
   for (let i = 1; i < trainValues.length; i++) {
     const row = trainValues[i];
-    if (!row[0] && !row[3]) continue;
-    trainingDetails.push({
-      id: String(row[0] || ("tr-" + i)),
-      duration: String(row[1] || ""),
-      time: String(row[2] || ""),
-      collegeName: String(row[3] || ""),
-      year: String(row[4] || ""),
-      training: String(row[5] || ""),
-      strength: String(row[6] || ""),
-      createdAt: row[7] instanceof Date ? row[7].toISOString() : String(row[7] || "")
-    });
+    if (!row[0] && !row[1] && !row[2]) continue;
+
+    // Check if new 11-column format or legacy 8-column format
+    if (row.length >= 10 && (String(row[1]).toLowerCase() === "online" || String(row[1]).toLowerCase() === "offline")) {
+      const sDate = row[3] instanceof Date ? Utilities.formatDate(row[3], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(row[3] || "");
+      const eDate = row[4] instanceof Date ? Utilities.formatDate(row[4], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(row[4] || "");
+      trainingDetails.push({
+        id: String(row[0] || ("tr-" + i)),
+        trainingType: String(row[1] || "online").toLowerCase(),
+        duration: String(row[2] || ""),
+        startDate: sDate,
+        endDate: eDate,
+        time: String(row[5] || ""),
+        collegeName: String(row[6] || ""),
+        year: String(row[7] || ""),
+        training: String(row[8] || ""),
+        strength: String(row[9] || ""),
+        createdAt: row[10] instanceof Date ? row[10].toISOString() : String(row[10] || "")
+      });
+    } else {
+      // Legacy 8-column layout without trainingType/startDate/endDate -> default to online
+      trainingDetails.push({
+        id: String(row[0] || ("tr-" + i)),
+        trainingType: "online",
+        duration: String(row[1] || ""),
+        startDate: "",
+        endDate: "",
+        time: String(row[2] || ""),
+        collegeName: String(row[3] || ""),
+        year: String(row[4] || ""),
+        training: String(row[5] || ""),
+        strength: String(row[6] || ""),
+        createdAt: row[7] instanceof Date ? row[7].toISOString() : String(row[7] || "")
+      });
+    }
   }
 
   const subValues = subSheet.getDataRange().getValues();
@@ -370,7 +398,10 @@ function doPost(e) {
 
       trainSheet.appendRow([
         row.id,
+        row.trainingType || "online",
         row.duration || "",
+        row.startDate || "",
+        row.endDate || "",
         row.time || "",
         row.collegeName || "",
         row.year || "",
@@ -402,7 +433,10 @@ function doPost(e) {
       const rowsToAdd = rows.map(function (row) {
         return [
           row.id || ("tr-" + Date.now() + "-" + Math.random().toString(36).substr(2, 4)),
+          row.trainingType || "online",
           row.duration || "",
+          row.startDate || "",
+          row.endDate || "",
           row.time || "",
           row.collegeName || "",
           row.year || "",
