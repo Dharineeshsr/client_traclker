@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Client Tracker</title>
   <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -94,6 +95,12 @@
               <button type="button" class="admin-nav-btn" data-admin-panel-target="admin-submissions-panel">
                 <span class="nav-icon">📑</span>
                 <span>Faculties Submissions</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="admin-nav-btn" data-admin-panel-target="admin-training-panel">
+                <span class="nav-icon">🎓</span>
+                <span>Training Details</span>
               </button>
             </li>
             <li>
@@ -326,7 +333,74 @@
               <p class="small-text muted mt-md">
                 <strong>Faculties tab:</strong> <code>Faculty ID</code>, <code>Full Name</code>, <code>Department</code>, <code>Username</code>, <code>Password</code>, <code>Clients</code>, <code>Created At</code>
               </p>
+              <p class="small-text muted mt-md">
+                <strong>Training Details tab:</strong> <code>ID</code>, <code>Duration</code>, <code>Time</code>, <code>College Name</code>, <code>Year</code>, <code>Training</code>, <code>Strength</code>, <code>Created At</code>
+              </p>
             </div>
+          </div>
+        </section>
+
+        <!-- PANEL 8: TRAINING DETAILS (ADMIN) -->
+        <section id="admin-training-panel" class="admin-panel hidden">
+          <div class="page-head">
+            <div>
+              <h2>Training Details</h2>
+              <p class="muted">Training offered to client colleges. Import from Excel, export to Excel, or manually enter rows.</p>
+            </div>
+            <div class="filters">
+              <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
+                📥 Import Excel (.xlsx / .csv)
+                <input type="file" id="admin-training-file-input" accept=".xlsx,.xls,.csv" class="hidden" />
+              </label>
+              <button id="admin-training-export-btn" type="button" class="btn btn-ghost btn-sm">📤 Export Excel</button>
+              <button id="admin-training-sample-btn" type="button" class="btn btn-ghost btn-sm">📄 Sample Template</button>
+            </div>
+          </div>
+
+          <div class="card mb-lg">
+            <h3>Add New Training Row</h3>
+            <p class="muted small-text">Duration, Time, College Name, Year, Training, Strength</p>
+            <form id="admin-add-training-form" class="mt-md" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(140px, 1fr));gap:0.6rem;align-items:flex-end;">
+              <div class="field">
+                <label for="tr-duration">Duration</label>
+                <input id="tr-duration" type="text" placeholder="e.g. 3 Days / 30 hrs" required />
+              </div>
+              <div class="field">
+                <label for="tr-time">Time</label>
+                <input id="tr-time" type="text" placeholder="e.g. 09:30 AM - 04:30 PM" required />
+              </div>
+              <div class="field">
+                <label for="tr-college">College Name</label>
+                <input id="tr-college" type="text" placeholder="e.g. NPR" required />
+              </div>
+              <div class="field">
+                <label for="tr-year">Year</label>
+                <input id="tr-year" type="text" placeholder="e.g. 3rd Year" required />
+              </div>
+              <div class="field">
+                <label for="tr-training">Training</label>
+                <input id="tr-training" type="text" placeholder="e.g. Full Stack Web Dev" required />
+              </div>
+              <div class="field">
+                <label for="tr-strength">Strength</label>
+                <input id="tr-strength" type="text" placeholder="e.g. 120" required />
+              </div>
+              <button type="submit" class="btn btn-primary" style="height:38px;">+ Add Training</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head wrap">
+              <div>
+                <h3>All Training Details</h3>
+                <p class="muted small-text">Search, edit inline, or delete entries.</p>
+              </div>
+              <div class="filters">
+                <input id="admin-training-search" type="text" placeholder="Search college, training, year..." style="max-width:260px;" />
+                <span id="admin-training-count" class="count-pill">0 Entries</span>
+              </div>
+            </div>
+            <div id="admin-training-table-container" class="table-wrap mt-md"></div>
           </div>
         </section>
       </div>
@@ -349,6 +423,12 @@
               <button type="button" class="faculty-nav-btn" data-faculty-panel-target="fac-logtasks-panel">
                 <span class="nav-icon">📝</span>
                 <span>Log Tasks</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="faculty-nav-btn" data-faculty-panel-target="fac-training-panel">
+                <span class="nav-icon">🎓</span>
+                <span>Training Details</span>
               </button>
             </li>
             <li>
@@ -425,7 +505,68 @@
           </form>
         </section>
 
-        <!-- PANEL 3: PREVIOUS SUBMISSIONS -->
+        <!-- PANEL 3: TRAINING DETAILS (FACULTY) -->
+        <section id="fac-training-panel" class="faculty-panel hidden">
+          <div class="page-head">
+            <div>
+              <h2>Training Details</h2>
+              <p class="muted">Training offered to client colleges. View, search, export to Excel, or add new records.</p>
+            </div>
+            <div class="filters">
+              <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0;">
+                📥 Import Excel
+                <input type="file" id="fac-training-file-input" accept=".xlsx,.xls,.csv" class="hidden" />
+              </label>
+              <button id="fac-training-export-btn" type="button" class="btn btn-ghost btn-sm">📤 Export Excel</button>
+            </div>
+          </div>
+
+          <div class="card mb-lg">
+            <h3>Add Training Entry</h3>
+            <form id="fac-add-training-form" class="mt-md" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:0.6rem;align-items:flex-end;">
+              <div class="field">
+                <label for="fac-tr-duration">Duration</label>
+                <input id="fac-tr-duration" type="text" placeholder="e.g. 5 Days" required />
+              </div>
+              <div class="field">
+                <label for="fac-tr-time">Time</label>
+                <input id="fac-tr-time" type="text" placeholder="e.g. 10 AM - 4 PM" required />
+              </div>
+              <div class="field">
+                <label for="fac-tr-college">College Name</label>
+                <input id="fac-tr-college" type="text" placeholder="e.g. AVS" required />
+              </div>
+              <div class="field">
+                <label for="fac-tr-year">Year</label>
+                <input id="fac-tr-year" type="text" placeholder="e.g. 2nd Year" required />
+              </div>
+              <div class="field">
+                <label for="fac-tr-training">Training</label>
+                <input id="fac-tr-training" type="text" placeholder="e.g. Python & AI" required />
+              </div>
+              <div class="field">
+                <label for="fac-tr-strength">Strength</label>
+                <input id="fac-tr-strength" type="text" placeholder="e.g. 95" required />
+              </div>
+              <button type="submit" class="btn btn-primary" style="height:38px;">+ Add</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head wrap">
+              <div>
+                <h3>Offered Training Directory</h3>
+              </div>
+              <div class="filters">
+                <input id="fac-training-search" type="text" placeholder="Search college, training..." style="max-width:240px;" />
+                <span id="fac-training-count" class="count-pill">0 Entries</span>
+              </div>
+            </div>
+            <div id="fac-training-table-container" class="table-wrap mt-md"></div>
+          </div>
+        </section>
+
+        <!-- PANEL 4: PREVIOUS SUBMISSIONS -->
         <section id="fac-history-panel" class="faculty-panel hidden">
           <div class="page-head">
             <div>

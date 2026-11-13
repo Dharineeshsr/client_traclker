@@ -14,6 +14,7 @@ const SPREADSHEET_ID = "1qVaJ33gq2IcBon1GbKCbOhm1onOAJRHNtytGzN6Pmns";
 
 const SUBMISSIONS_SHEET = "Submissions";
 const FACULTIES_SHEET = "Faculties";
+const TRAINING_SHEET = "Training Details";
 
 const SUBMISSIONS_HEADERS = [
   "Report ID",
@@ -44,6 +45,17 @@ const FACULTIES_HEADERS = [
   "Created At"
 ];
 
+const TRAINING_HEADERS = [
+  "ID",
+  "Duration",
+  "Time",
+  "College Name",
+  "Year",
+  "Training",
+  "Strength",
+  "Created At"
+];
+
 function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
 }
@@ -67,6 +79,7 @@ function initSheets_() {
   const ss = getSpreadsheet_();
   const subSheet = ensureSheet_(ss, SUBMISSIONS_SHEET, SUBMISSIONS_HEADERS);
   const facSheet = ensureSheet_(ss, FACULTIES_SHEET, FACULTIES_HEADERS);
+  const trainSheet = ensureSheet_(ss, TRAINING_SHEET, TRAINING_HEADERS);
 
   // Seed default faculties if Faculties tab only has header row
   if (facSheet.getLastRow() === 1) {
@@ -76,7 +89,15 @@ function initSheets_() {
     facSheet.appendRow(["u-fac-2", "Prof. Arjun Nair", "Management Studies", "arjun", "pass123", defaultClients, now]);
   }
 
-  return { subSheet, facSheet };
+  // Seed sample training data if Training tab only has header row
+  if (trainSheet.getLastRow() === 1) {
+    const now = new Date().toISOString();
+    trainSheet.appendRow(["tr-1", "3 Days", "09:30 AM - 04:30 PM", "NPR", "3rd Year", "Full Stack Web Development", "120", now]);
+    trainSheet.appendRow(["tr-2", "5 Days", "10:00 AM - 04:00 PM", "AVS", "2nd Year", "Python & Data Science", "90", now]);
+    trainSheet.appendRow(["tr-3", "2 Days", "09:00 AM - 03:00 PM", "SINCET", "1st Year", "Soft Skills & Aptitude", "150", now]);
+  }
+
+  return { subSheet, facSheet, trainSheet };
 }
 
 function jsonResponse_(obj) {
@@ -86,7 +107,7 @@ function jsonResponse_(obj) {
 }
 
 function readAllData_() {
-  const { subSheet, facSheet } = initSheets_();
+  const { subSheet, facSheet, trainSheet } = initSheets_();
 
   const facValues = facSheet.getDataRange().getValues();
   const faculties = [];
@@ -104,6 +125,23 @@ function readAllData_() {
         .split(",")
         .map(function (s) { return s.trim(); })
         .filter(Boolean)
+    });
+  }
+
+  const trainValues = trainSheet.getDataRange().getValues();
+  const trainingDetails = [];
+  for (let i = 1; i < trainValues.length; i++) {
+    const row = trainValues[i];
+    if (!row[0] && !row[3]) continue;
+    trainingDetails.push({
+      id: String(row[0] || ("tr-" + i)),
+      duration: String(row[1] || ""),
+      time: String(row[2] || ""),
+      collegeName: String(row[3] || ""),
+      year: String(row[4] || ""),
+      training: String(row[5] || ""),
+      strength: String(row[6] || ""),
+      createdAt: row[7] instanceof Date ? row[7].toISOString() : String(row[7] || "")
     });
   }
 
@@ -183,7 +221,7 @@ function readAllData_() {
   }
 
   const reports = Object.keys(grouped).map(function (k) { return grouped[k]; });
-  return { ok: true, faculties: faculties, reports: reports };
+  return { ok: true, faculties: faculties, reports: reports, trainingDetails: trainingDetails };
 }
 
 function doGet(e) {
@@ -224,7 +262,7 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) || "{}";
     const body = JSON.parse(raw);
     const action = body.action;
-    const { subSheet, facSheet } = initSheets_();
+    const { subSheet, facSheet, trainSheet } = initSheets_();
 
     if (action === "createFaculty") {
       const f = body.faculty;
@@ -318,6 +356,67 @@ function doPost(e) {
       }
 
       return jsonResponse_({ ok: true });
+    }
+
+    if (action === "saveTrainingRow") {
+      const row = body.trainingRow;
+      if (!row || !row.collegeName) {
+        return jsonResponse_({ ok: false, error: "Missing training row data" });
+      }
+
+      deleteMatchingRows_(trainSheet, function (r) {
+        return String(r[0]) === String(row.id);
+      });
+
+      trainSheet.appendRow([
+        row.id,
+        row.duration || "",
+        row.time || "",
+        row.collegeName || "",
+        row.year || "",
+        row.training || "",
+        row.strength || "",
+        row.createdAt || new Date().toISOString()
+      ]);
+      return jsonResponse_({ ok: true });
+    }
+
+    if (action === "deleteTrainingRow") {
+      const id = String(body.id || "");
+      deleteMatchingRows_(trainSheet, function (r) {
+        return String(r[0]) === id;
+      });
+      return jsonResponse_({ ok: true });
+    }
+
+    if (action === "bulkSaveTrainingRows") {
+      const rows = body.rows || [];
+      const replaceAll = Boolean(body.replaceAll);
+      if (replaceAll) {
+        const lastRow = trainSheet.getLastRow();
+        if (lastRow > 1) {
+          trainSheet.deleteRows(2, lastRow - 1);
+        }
+      }
+
+      const rowsToAdd = rows.map(function (row) {
+        return [
+          row.id || ("tr-" + Date.now() + "-" + Math.random().toString(36).substr(2, 4)),
+          row.duration || "",
+          row.time || "",
+          row.collegeName || "",
+          row.year || "",
+          row.training || "",
+          row.strength || "",
+          row.createdAt || new Date().toISOString()
+        ];
+      });
+
+      if (rowsToAdd.length > 0) {
+        const startRow = trainSheet.getLastRow() + 1;
+        trainSheet.getRange(startRow, 1, rowsToAdd.length, TRAINING_HEADERS.length).setValues(rowsToAdd);
+      }
+      return jsonResponse_({ ok: true, count: rowsToAdd.length });
     }
 
     return jsonResponse_({ ok: false, error: "Unknown POST action: " + action });

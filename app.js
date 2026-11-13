@@ -140,6 +140,38 @@
         }
       ],
       customClients: [...DEFAULT_CLIENTS],
+      trainingDetails: [
+        {
+          id: "tr-1",
+          duration: "3 Days",
+          time: "09:30 AM - 04:30 PM",
+          collegeName: "NPR",
+          year: "3rd Year",
+          training: "Full Stack Web Development",
+          strength: "120",
+          createdAt: today
+        },
+        {
+          id: "tr-2",
+          duration: "5 Days",
+          time: "10:00 AM - 04:00 PM",
+          collegeName: "AVS",
+          year: "2nd Year",
+          training: "Python & Data Science",
+          strength: "90",
+          createdAt: today
+        },
+        {
+          id: "tr-3",
+          duration: "2 Days",
+          time: "09:00 AM - 03:00 PM",
+          collegeName: "SINCET",
+          year: "1st Year",
+          training: "Soft Skills & Aptitude",
+          strength: "150",
+          createdAt: today
+        }
+      ],
       sessionUserId: null
     };
   }
@@ -247,7 +279,33 @@
     adminEditReportId: document.getElementById("admin-edit-report-id"),
     adminEditClientsContainer: document.getElementById("admin-edit-clients-container"),
     adminEditError: document.getElementById("admin-edit-error"),
-    adminEditCancelBtn: document.getElementById("admin-edit-cancel-btn")
+    adminEditCancelBtn: document.getElementById("admin-edit-cancel-btn"),
+    // Training Elements
+    adminTrainingFileInput: document.getElementById("admin-training-file-input"),
+    adminTrainingExportBtn: document.getElementById("admin-training-export-btn"),
+    adminTrainingSampleBtn: document.getElementById("admin-training-sample-btn"),
+    adminAddTrainingForm: document.getElementById("admin-add-training-form"),
+    trDuration: document.getElementById("tr-duration"),
+    trTime: document.getElementById("tr-time"),
+    trCollege: document.getElementById("tr-college"),
+    trYear: document.getElementById("tr-year"),
+    trTraining: document.getElementById("tr-training"),
+    trStrength: document.getElementById("tr-strength"),
+    adminTrainingSearch: document.getElementById("admin-training-search"),
+    adminTrainingCount: document.getElementById("admin-training-count"),
+    adminTrainingTableContainer: document.getElementById("admin-training-table-container"),
+    facTrainingFileInput: document.getElementById("fac-training-file-input"),
+    facTrainingExportBtn: document.getElementById("fac-training-export-btn"),
+    facAddTrainingForm: document.getElementById("fac-add-training-form"),
+    facTrDuration: document.getElementById("fac-tr-duration"),
+    facTrTime: document.getElementById("fac-tr-time"),
+    facTrCollege: document.getElementById("fac-tr-college"),
+    facTrYear: document.getElementById("fac-tr-year"),
+    facTrTraining: document.getElementById("fac-tr-training"),
+    facTrStrength: document.getElementById("fac-tr-strength"),
+    facTrainingSearch: document.getElementById("fac-training-search"),
+    facTrainingCount: document.getElementById("fac-training-count"),
+    facTrainingTableContainer: document.getElementById("fac-training-table-container")
   };
 
   function escapeHtml(value) {
@@ -362,6 +420,9 @@
       const sheetFaculties = Array.isArray(data.faculties) ? data.faculties : [];
       state.users = [...admins, ...sheetFaculties];
       state.reports = Array.isArray(data.reports) ? data.reports : [];
+      if (Array.isArray(data.trainingDetails)) {
+        state.trainingDetails = data.trainingDetails;
+      }
       saveState(state);
       renderApp();
       if (!quiet) {
@@ -473,6 +534,9 @@
         btn.classList.toggle("active", target === panelId);
       });
     }
+    if (panelId === "fac-training-panel") {
+      renderTrainingTable({ isAdmin: false });
+    }
   }
 
   if (el.facultyNavBtns) {
@@ -507,6 +571,8 @@
       renderAdminMyHistory();
     } else if (panelId === "admin-logtasks-panel") {
       loadAdminDraftForDate(el.adminReportDate.value || todayISO());
+    } else if (panelId === "admin-training-panel") {
+      renderTrainingTable({ isAdmin: true });
     }
   }
 
@@ -2905,6 +2971,400 @@
     }
 
     el.facultyHistoryList.innerHTML = mine.map((r) => renderReportCard(r, false)).join("");
+  }
+
+  // ==========================================
+  // TRAINING DETAILS (IMPORT, EXPORT, CRUD)
+  // ==========================================
+  function ensureTrainingArray() {
+    if (!Array.isArray(state.trainingDetails)) {
+      state.trainingDetails = [];
+    }
+  }
+
+  function renderTrainingTable({ isAdmin = false } = {}) {
+    ensureTrainingArray();
+    const container = isAdmin ? el.adminTrainingTableContainer : el.facTrainingTableContainer;
+    const countPill = isAdmin ? el.adminTrainingCount : el.facTrainingCount;
+    const searchInput = isAdmin ? el.adminTrainingSearch : el.facTrainingSearch;
+    if (!container) return;
+
+    const query = searchInput ? (searchInput.value || "").trim().toLowerCase() : "";
+    const list = state.trainingDetails.filter((item) => {
+      if (!query) return true;
+      const combined = `${item.collegeName} ${item.training} ${item.year} ${item.duration} ${item.time} ${item.strength}`.toLowerCase();
+      return combined.includes(query);
+    });
+
+    if (countPill) {
+      countPill.textContent = `${list.length} ${list.length === 1 ? "Entry" : "Entries"}`;
+    }
+
+    if (list.length === 0) {
+      container.innerHTML = `<div class="empty-state">${query ? "No training records match your search." : "No training details recorded yet. Add one using the form above or import from Excel."}</div>`;
+      return;
+    }
+
+    const rowsHtml = list
+      .map((item, idx) => `
+        <tr data-training-row="${escapeHtml(item.id)}">
+          <td style="width:40px;color:var(--muted);">${idx + 1}</td>
+          <td>
+            <div data-view-field="${escapeHtml(item.id)}-duration" style="font-weight:600;">${escapeHtml(item.duration)}</div>
+            <input type="text" class="hidden" data-edit-field="${escapeHtml(item.id)}-duration" value="${escapeHtml(item.duration)}" style="padding:0.25rem 0.4rem;font-size:0.85rem;" />
+          </td>
+          <td>
+            <div data-view-field="${escapeHtml(item.id)}-time">${escapeHtml(item.time)}</div>
+            <input type="text" class="hidden" data-edit-field="${escapeHtml(item.id)}-time" value="${escapeHtml(item.time)}" style="padding:0.25rem 0.4rem;font-size:0.85rem;" />
+          </td>
+          <td>
+            <div data-view-field="${escapeHtml(item.id)}-college" style="font-weight:700;color:var(--primary);">${escapeHtml(item.collegeName)}</div>
+            <input type="text" class="hidden" data-edit-field="${escapeHtml(item.id)}-college" value="${escapeHtml(item.collegeName)}" style="padding:0.25rem 0.4rem;font-size:0.85rem;" />
+          </td>
+          <td>
+            <div data-view-field="${escapeHtml(item.id)}-year"><span class="badge badge-neutral">${escapeHtml(item.year)}</span></div>
+            <input type="text" class="hidden" data-edit-field="${escapeHtml(item.id)}-year" value="${escapeHtml(item.year)}" style="padding:0.25rem 0.4rem;font-size:0.85rem;" />
+          </td>
+          <td>
+            <div data-view-field="${escapeHtml(item.id)}-training" style="font-weight:600;">${escapeHtml(item.training)}</div>
+            <input type="text" class="hidden" data-edit-field="${escapeHtml(item.id)}-training" value="${escapeHtml(item.training)}" style="padding:0.25rem 0.4rem;font-size:0.85rem;" />
+          </td>
+          <td>
+            <div data-view-field="${escapeHtml(item.id)}-strength"><span class="badge badge-success">${escapeHtml(item.strength)}</span></div>
+            <input type="text" class="hidden" data-edit-field="${escapeHtml(item.id)}-strength" value="${escapeHtml(item.strength)}" style="padding:0.25rem 0.4rem;font-size:0.85rem;" />
+          </td>
+          <td style="width:140px;text-align:right;">
+            <div data-view-actions="${escapeHtml(item.id)}" style="display:inline-flex;gap:0.35rem;">
+              <button type="button" class="btn btn-ghost btn-sm" data-training-edit="${escapeHtml(item.id)}">Edit</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" data-training-delete="${escapeHtml(item.id)}">Delete</button>
+            </div>
+            <div data-edit-actions="${escapeHtml(item.id)}" class="hidden" style="display:inline-flex;gap:0.35rem;">
+              <button type="button" class="btn btn-primary btn-sm" data-training-save="${escapeHtml(item.id)}">Save</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-training-cancel="${escapeHtml(item.id)}">Cancel</button>
+            </div>
+          </td>
+        </tr>`)
+      .join("");
+
+    container.innerHTML = `
+      <table class="checklist-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Duration</th>
+            <th>Time</th>
+            <th>College Name</th>
+            <th>Year</th>
+            <th>Training</th>
+            <th>Strength</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+
+    // Hook inline Edit, Save, Cancel, Delete
+    container.querySelectorAll("[data-training-edit]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-training-edit");
+        toggleTrainingInlineEdit(container, id, true);
+      });
+    });
+
+    container.querySelectorAll("[data-training-cancel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-training-cancel");
+        toggleTrainingInlineEdit(container, id, false);
+      });
+    });
+
+    container.querySelectorAll("[data-training-save]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-training-save");
+        saveTrainingInlineEdit(container, id, isAdmin);
+      });
+    });
+
+    container.querySelectorAll("[data-training-delete]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-training-delete");
+        deleteTrainingRow(id, isAdmin);
+      });
+    });
+  }
+
+  function toggleTrainingInlineEdit(container, id, isEditing) {
+    const fields = ["duration", "time", "college", "year", "training", "strength"];
+    fields.forEach((f) => {
+      const viewEl = container.querySelector(`[data-view-field="${id}-${f}"]`);
+      const editEl = container.querySelector(`[data-edit-field="${id}-${f}"]`);
+      if (viewEl && editEl) {
+        viewEl.classList.toggle("hidden", isEditing);
+        editEl.classList.toggle("hidden", !isEditing);
+      }
+    });
+
+    const viewActions = container.querySelector(`[data-view-actions="${id}"]`);
+    const editActions = container.querySelector(`[data-edit-actions="${id}"]`);
+    if (viewActions && editActions) {
+      viewActions.classList.toggle("hidden", isEditing);
+      editActions.classList.toggle("hidden", !isEditing);
+    }
+  }
+
+  function saveTrainingInlineEdit(container, id, isAdmin) {
+    const item = state.trainingDetails.find((t) => t.id === id);
+    if (!item) return;
+
+    const durInput = container.querySelector(`[data-edit-field="${id}-duration"]`);
+    const timeInput = container.querySelector(`[data-edit-field="${id}-time"]`);
+    const colInput = container.querySelector(`[data-edit-field="${id}-college"]`);
+    const yearInput = container.querySelector(`[data-edit-field="${id}-year"]`);
+    const trInput = container.querySelector(`[data-edit-field="${id}-training"]`);
+    const strInput = container.querySelector(`[data-edit-field="${id}-strength"]`);
+
+    if (durInput) item.duration = durInput.value.trim();
+    if (timeInput) item.time = timeInput.value.trim();
+    if (colInput) item.collegeName = colInput.value.trim();
+    if (yearInput) item.year = yearInput.value.trim();
+    if (trInput) item.training = trInput.value.trim();
+    if (strInput) item.strength = strInput.value.trim();
+
+    saveState(state);
+    renderTrainingTable({ isAdmin });
+    showToast(`Updated training for "${item.collegeName}".`);
+
+    sheetPost({ action: "saveTrainingRow", trainingRow: item })
+      .then((res) => {
+        if (!res.skipped) showToast(`Synced training update to Sheet!`);
+      })
+      .catch((err) => showToast(`Sheet save error: ${err.message}`));
+  }
+
+  function deleteTrainingRow(id, isAdmin) {
+    const item = state.trainingDetails.find((t) => t.id === id);
+    if (!item) return;
+    if (!confirm(`Delete training entry for "${item.collegeName}" (${item.training})?`)) return;
+
+    state.trainingDetails = state.trainingDetails.filter((t) => t.id !== id);
+    saveState(state);
+    renderTrainingTable({ isAdmin });
+    showToast(`Deleted training entry.`);
+
+    sheetPost({ action: "deleteTrainingRow", id })
+      .then((res) => {
+        if (!res.skipped) showToast(`Deleted from Google Sheet.`);
+      })
+      .catch((err) => showToast(`Sheet delete error: ${err.message}`));
+  }
+
+  function addTrainingManual(payload, isAdmin) {
+    ensureTrainingArray();
+    const newRow = {
+      id: "tr-" + Date.now(),
+      duration: payload.duration,
+      time: payload.time,
+      collegeName: payload.collegeName,
+      year: payload.year,
+      training: payload.training,
+      strength: payload.strength,
+      createdAt: todayISO()
+    };
+    state.trainingDetails.unshift(newRow);
+    saveState(state);
+    renderTrainingTable({ isAdmin });
+    showToast(`Added training for "${newRow.collegeName}".`);
+
+    sheetPost({ action: "saveTrainingRow", trainingRow: newRow })
+      .then((res) => {
+        if (!res.skipped) showToast(`Saved to Google Sheet!`);
+      })
+      .catch((err) => showToast(`Sheet sync error: ${err.message}`));
+  }
+
+  // Hook manual form submissions
+  if (el.adminAddTrainingForm) {
+    el.adminAddTrainingForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      addTrainingManual({
+        duration: el.trDuration.value.trim(),
+        time: el.trTime.value.trim(),
+        collegeName: el.trCollege.value.trim(),
+        year: el.trYear.value.trim(),
+        training: el.trTraining.value.trim(),
+        strength: el.trStrength.value.trim()
+      }, true);
+      el.adminAddTrainingForm.reset();
+    });
+  }
+
+  if (el.facAddTrainingForm) {
+    el.facAddTrainingForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      addTrainingManual({
+        duration: el.facTrDuration.value.trim(),
+        time: el.facTrTime.value.trim(),
+        collegeName: el.facTrCollege.value.trim(),
+        year: el.facTrYear.value.trim(),
+        training: el.facTrTraining.value.trim(),
+        strength: el.facTrStrength.value.trim()
+      }, false);
+      el.facAddTrainingForm.reset();
+    });
+  }
+
+  // Hook search bars
+  if (el.adminTrainingSearch) {
+    el.adminTrainingSearch.addEventListener("input", () => renderTrainingTable({ isAdmin: true }));
+  }
+  if (el.facTrainingSearch) {
+    el.facTrainingSearch.addEventListener("input", () => renderTrainingTable({ isAdmin: false }));
+  }
+
+  // Excel Export
+  function exportTrainingToExcel() {
+    ensureTrainingArray();
+    if (!window.XLSX) {
+      showToast("Excel library not loaded.");
+      return;
+    }
+
+    const data = state.trainingDetails.map((t) => ({
+      Duration: t.duration,
+      Time: t.time,
+      "College Name": t.collegeName,
+      Year: t.year,
+      Training: t.training,
+      Strength: t.strength
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Training Details");
+    XLSX.writeFile(workbook, `Training_Details_${todayISO()}.xlsx`);
+    showToast("Downloaded Training_Details.xlsx!");
+  }
+
+  function downloadSampleTemplate() {
+    if (!window.XLSX) {
+      showToast("Excel library not loaded.");
+      return;
+    }
+    const sample = [
+      {
+        Duration: "3 Days",
+        Time: "09:30 AM - 04:30 PM",
+        "College Name": "NPR",
+        Year: "3rd Year",
+        Training: "Full Stack Web Development",
+        Strength: "120"
+      },
+      {
+        Duration: "5 Days",
+        Time: "10:00 AM - 04:00 PM",
+        "College Name": "AVS",
+        Year: "2nd Year",
+        Training: "Python & Machine Learning",
+        Strength: "95"
+      }
+    ];
+    const ws = XLSX.utils.json_to_sheet(sample);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Template");
+    XLSX.writeFile(wb, "Training_Template_Sample.xlsx");
+    showToast("Downloaded Training_Template_Sample.xlsx!");
+  }
+
+  if (el.adminTrainingExportBtn) el.adminTrainingExportBtn.addEventListener("click", exportTrainingToExcel);
+  if (el.facTrainingExportBtn) el.facTrainingExportBtn.addEventListener("click", exportTrainingToExcel);
+  if (el.adminTrainingSampleBtn) el.adminTrainingSampleBtn.addEventListener("click", downloadSampleTemplate);
+
+  // Excel Import
+  function handleExcelImport(file, isAdmin) {
+    if (!file) return;
+    if (!window.XLSX) {
+      showToast("Excel library not ready. Check internet connection.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: "array" });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const rows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+        if (!Array.isArray(rows) || rows.length === 0) {
+          showToast("Imported file is empty or has no readable rows.");
+          return;
+        }
+
+        ensureTrainingArray();
+        let addedCount = 0;
+        const newRows = [];
+
+        rows.forEach((row, i) => {
+          // Normalize column names
+          const duration = row["Duration"] || row["duration"] || "";
+          const time = row["Time"] || row["time"] || "";
+          const collegeName = row["College Name"] || row["College"] || row["collegeName"] || row["college"] || "";
+          const year = row["Year"] || row["year"] || "";
+          const training = row["Training"] || row["training"] || "";
+          const strength = row["Strength"] || row["strength"] || "";
+
+          if (collegeName || training) {
+            const entry = {
+              id: "tr-import-" + Date.now() + "-" + i,
+              duration: String(duration).trim(),
+              time: String(time).trim(),
+              collegeName: String(collegeName).trim(),
+              year: String(year).trim(),
+              training: String(training).trim(),
+              strength: String(strength).trim(),
+              createdAt: todayISO()
+            };
+            newRows.push(entry);
+            state.trainingDetails.push(entry);
+            addedCount++;
+          }
+        });
+
+        if (addedCount > 0) {
+          saveState(state);
+          renderTrainingTable({ isAdmin });
+          showToast(`Successfully imported ${addedCount} training records!`);
+
+          sheetPost({ action: "bulkSaveTrainingRows", rows: newRows })
+            .then((res) => {
+              if (!res.skipped) showToast(`Synced imported records to Google Sheet!`);
+            })
+            .catch((err) => showToast(`Sheet bulk sync error: ${err.message}`));
+        } else {
+          showToast("No valid rows found. Ensure columns: Duration, Time, College Name, Year, Training, Strength.");
+        }
+      } catch (err) {
+        showToast("Excel read error: " + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  if (el.adminTrainingFileInput) {
+    el.adminTrainingFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      handleExcelImport(file, true);
+      e.target.value = "";
+    });
+  }
+
+  if (el.facTrainingFileInput) {
+    el.facTrainingFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      handleExcelImport(file, false);
+      e.target.value = "";
+    });
   }
 
   // Initialize
