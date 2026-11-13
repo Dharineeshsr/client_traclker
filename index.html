@@ -238,66 +238,112 @@
     </main>
 
     <!-- FACULTY DASHBOARD -->
-    <main id="faculty-view" class="container hidden">
-      <div class="page-head">
-        <div>
-          <h2>Faculty Daily Checklist</h2>
-          <p class="muted">Complete all 3 tasks below. Remarks are mandatory for any item marked Not Completed.</p>
-        </div>
-        <div class="field inline-date">
-          <label for="report-date">Report Date</label>
-          <input id="report-date" type="date" />
-        </div>
+    <main id="faculty-view" class="faculty-layout hidden">
+      <!-- SIDEBAR NAVIGATION -->
+      <aside class="faculty-sidebar">
+        <div class="faculty-nav-title">Faculty Menu</div>
+        <nav>
+          <ul class="faculty-nav-list">
+            <li>
+              <button type="button" class="faculty-nav-btn active" data-faculty-panel-target="fac-dashboard-panel">
+                <span class="nav-icon">📊</span>
+                <span>Dashboard</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="faculty-nav-btn" data-faculty-panel-target="fac-logtasks-panel">
+                <span class="nav-icon">📝</span>
+                <span>Log Tasks</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="faculty-nav-btn" data-faculty-panel-target="fac-history-panel">
+                <span class="nav-icon">📁</span>
+                <span>Previous Submissions</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+      </aside>
+
+      <!-- FACULTY CONTENT -->
+      <div class="faculty-main-content">
+        <!-- PANEL 1: DASHBOARD -->
+        <section id="fac-dashboard-panel" class="faculty-panel">
+          <div class="page-head">
+            <div>
+              <h2>Client Completion Dashboard</h2>
+              <p class="muted">Live status of college activities, calendar &amp; grievances for the selected date.</p>
+            </div>
+            <div class="field inline-date">
+              <label for="report-date">Report Date</label>
+              <input id="report-date" type="date" />
+            </div>
+          </div>
+
+          <section class="card mb-lg">
+            <div id="faculty-completion-dashboard" class="mt-md"></div>
+          </section>
+        </section>
+
+        <!-- PANEL 2: LOG TASKS -->
+        <section id="fac-logtasks-panel" class="faculty-panel hidden">
+          <div class="page-head">
+            <div>
+              <h2>Faculty Daily Checklist</h2>
+              <p class="muted">Complete all 3 tasks below for your assigned colleges.</p>
+            </div>
+          </div>
+
+          <form id="faculty-checklist-form" class="stack-lg" novalidate>
+            <!-- TASK 1: CLIENT ACTIVITIES -->
+            <section class="card">
+              <div>
+                <span class="step-tag">Task 1 of 3</span>
+                <h3>Client Activities</h3>
+                <p class="muted small-text">Check &amp; update whether each assigned client's activities are completed or not (1st, 2nd, 3rd year).</p>
+              </div>
+
+              <div id="client-activities-list" class="table-wrap mt-md"></div>
+            </section>
+
+            <!-- TASK 2: CALENDAR TABLE -->
+            <section class="card">
+              <span class="step-tag">Task 2 of 3</span>
+              <h3>Calendar</h3>
+              <p class="muted small-text">Check &amp; update whether each client's calendar is completed or not. Remarks are mandatory if Not Completed.</p>
+              <div id="calendar-table-list" class="table-wrap mt-md"></div>
+            </section>
+
+            <!-- TASK 3: GRIEVANCES -->
+            <section class="card">
+              <span class="step-tag">Task 3 of 3</span>
+              <h3>Grievances</h3>
+              <p class="muted small-text">Select Yes or No for grievances. If Yes, typing grievance details is mandatory.</p>
+              <div id="grievance-table-list" class="table-wrap mt-md"></div>
+            </section>
+
+            <div class="submit-bar">
+              <p id="faculty-form-error" class="error-text hidden" role="alert"></p>
+              <button type="submit" class="btn btn-primary btn-lg">Save &amp; Submit Update</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- PANEL 3: PREVIOUS SUBMISSIONS -->
+        <section id="fac-history-panel" class="faculty-panel hidden">
+          <div class="page-head">
+            <div>
+              <h2>My Previous Submissions</h2>
+              <p class="muted">Review all your past submitted reports and client logs.</p>
+            </div>
+          </div>
+
+          <section class="card">
+            <div id="faculty-history-list" class="reports-list"></div>
+          </section>
+        </section>
       </div>
-
-      <section class="card mb-lg">
-        <div class="card-head wrap">
-          <div>
-            <h3>Client Completion Dashboard</h3>
-            <p class="muted small-text">Daily status per college: Activities, Calendar &amp; Grievances for the selected date.</p>
-          </div>
-        </div>
-        <div id="faculty-completion-dashboard" class="mt-md"></div>
-      </section>
-
-      <form id="faculty-checklist-form" class="stack-lg" novalidate>
-        <!-- TASK 1: CLIENT ACTIVITIES -->
-        <section class="card">
-          <div>
-            <span class="step-tag">Task 1 of 3</span>
-            <h3>Client Activities</h3>
-            <p class="muted small-text">Check &amp; update whether each assigned client's activities are completed or not.</p>
-          </div>
-
-          <div id="client-activities-list" class="table-wrap mt-md"></div>
-        </section>
-
-        <!-- TASK 2: CALENDAR TABLE -->
-        <section class="card">
-          <span class="step-tag">Task 2 of 3</span>
-          <h3>Calendar</h3>
-          <p class="muted small-text">Check &amp; update whether each client's calendar is completed or not. Remarks are mandatory if Not Completed.</p>
-          <div id="calendar-table-list" class="table-wrap mt-md"></div>
-        </section>
-
-        <!-- TASK 3: GRIEVANCES -->
-        <section class="card">
-          <span class="step-tag">Task 3 of 3</span>
-          <h3>Grievances</h3>
-          <p class="muted small-text">Select Yes or No for grievances. If Yes, typing grievance details is mandatory.</p>
-          <div id="grievance-table-list" class="table-wrap mt-md"></div>
-        </section>
-
-        <div class="submit-bar">
-          <p id="faculty-form-error" class="error-text hidden" role="alert"></p>
-          <button type="submit" class="btn btn-primary btn-lg">Save &amp; Submit Update</button>
-        </div>
-      </form>
-
-      <section class="card mt-lg">
-        <h3>My Previous Submissions</h3>
-        <div id="faculty-history-list" class="reports-list mt-md"></div>
-      </section>
     </main>
   </div>
 

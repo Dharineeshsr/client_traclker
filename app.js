@@ -226,7 +226,9 @@
     calendarTableList: document.getElementById("calendar-table-list"),
     grievanceTableList: document.getElementById("grievance-table-list"),
     facultyFormError: document.getElementById("faculty-form-error"),
-    facultyHistoryList: document.getElementById("faculty-history-list")
+    facultyHistoryList: document.getElementById("faculty-history-list"),
+    facultyNavBtns: document.querySelectorAll("[data-faculty-panel-target]"),
+    facultyPanels: document.querySelectorAll(".faculty-panel")
   };
 
   function escapeHtml(value) {
@@ -434,9 +436,33 @@
       if (!el.reportDate.value) {
         el.reportDate.value = todayISO();
       }
+      setFacultyActivePanel("fac-dashboard-panel");
       loadFacultyDraftForDate(user, el.reportDate.value);
       renderFacultyHistory(user);
     }
+  }
+
+  function setFacultyActivePanel(panelId) {
+    if (el.facultyPanels) {
+      el.facultyPanels.forEach((p) => {
+        p.classList.toggle("hidden", p.id !== panelId);
+      });
+    }
+    if (el.facultyNavBtns) {
+      el.facultyNavBtns.forEach((btn) => {
+        const target = btn.getAttribute("data-faculty-panel-target");
+        btn.classList.toggle("active", target === panelId);
+      });
+    }
+  }
+
+  if (el.facultyNavBtns) {
+    el.facultyNavBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-faculty-panel-target");
+        if (target) setFacultyActivePanel(target);
+      });
+    });
   }
 
   // ---- ADMIN VIEW ----
