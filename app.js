@@ -1313,19 +1313,19 @@
 
     container.innerHTML = `
       ${summaryHtml}
-      <div class="detailed-view-toggle-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-        <div style="display:inline-flex;align-items:center;gap:0.4rem;">
-          <label style="font-size:0.84rem;font-weight:600;color:var(--muted);white-space:nowrap;">Filter College:</label>
-          <select data-college-filter-select style="padding:0.35rem 0.65rem;font-size:0.86rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);min-width:160px;cursor:pointer;">
-            <option value="all">All Colleges (${items.length})</option>
-          </select>
-        </div>
+      <div class="detailed-view-toggle-bar">
         <button type="button" class="detailed-view-btn" data-toggle-details>
           <span>Detailed College Table</span>
           <span class="detail-arrow" data-detail-arrow>▼</span>
         </button>
       </div>
       <div class="table-wrap mt-md hidden" data-details-container>
+        <div style="display:flex;justify-content:flex-end;align-items:center;gap:0.5rem;margin-bottom:0.75rem;padding:0.25rem 0.5rem;">
+          <label style="font-size:0.84rem;font-weight:600;color:var(--muted);white-space:nowrap;">Filter College:</label>
+          <select data-college-filter-select style="padding:0.35rem 0.65rem;font-size:0.86rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);min-width:170px;cursor:pointer;">
+            <option value="all">All Colleges (${items.length})</option>
+          </select>
+        </div>
         <table class="checklist-table">
           <thead>
             <tr>
