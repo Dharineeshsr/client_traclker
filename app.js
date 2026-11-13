@@ -1302,7 +1302,7 @@
         }
 
         return `
-        <tr>
+        <tr data-college-name="${escapeHtml(item.name)}">
           <td class="col-client" style="font-weight:700;font-size:0.95rem;">${escapeHtml(item.name)}</td>
           <td>${actBadge}</td>
           <td>${calBadge}</td>
@@ -1313,7 +1313,13 @@
 
     container.innerHTML = `
       ${summaryHtml}
-      <div class="detailed-view-toggle-bar">
+      <div class="detailed-view-toggle-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+        <div style="display:inline-flex;align-items:center;gap:0.4rem;">
+          <label style="font-size:0.84rem;font-weight:600;color:var(--muted);white-space:nowrap;">Filter College:</label>
+          <select data-college-filter-select style="padding:0.35rem 0.65rem;font-size:0.86rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);min-width:160px;cursor:pointer;">
+            <option value="all">All Colleges (${items.length})</option>
+          </select>
+        </div>
         <button type="button" class="detailed-view-btn" data-toggle-details>
           <span>Detailed College Table</span>
           <span class="detail-arrow" data-detail-arrow>▼</span>
@@ -1329,13 +1335,38 @@
               <th>Grievance</th>
             </tr>
           </thead>
-          <tbody>${rowsHtml}</tbody>
+          <tbody data-details-tbody>${rowsHtml}</tbody>
         </table>
       </div>`;
 
     const detailBtn = container.querySelector("[data-toggle-details]");
     const detailTable = container.querySelector("[data-details-container]");
     const detailArrow = container.querySelector("[data-detail-arrow]");
+    const collegeSelect = container.querySelector("[data-college-filter-select]");
+    const tableBody = container.querySelector("[data-details-tbody]");
+
+    // Populate college filter dropdown
+    if (collegeSelect) {
+      const collegeOptions = [
+        `<option value="all">All Colleges (${items.length})</option>`,
+        ...items.map((i) => `<option value="${escapeHtml(i.name)}">${escapeHtml(i.name)}</option>`)
+      ].join("");
+      collegeSelect.innerHTML = collegeOptions;
+
+      collegeSelect.addEventListener("change", () => {
+        const selected = collegeSelect.value;
+        const rows = tableBody ? tableBody.querySelectorAll("tr[data-college-name]") : [];
+        rows.forEach((row) => {
+          const colName = row.getAttribute("data-college-name");
+          if (selected === "all" || colName === selected) {
+            row.classList.remove("hidden");
+          } else {
+            row.classList.add("hidden");
+          }
+        });
+      });
+    }
+
     if (detailBtn && detailTable) {
       detailBtn.addEventListener("click", () => {
         const isHidden = detailTable.classList.contains("hidden");
