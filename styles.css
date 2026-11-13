@@ -620,6 +620,41 @@ textarea:focus {
   color: var(--danger);
 }
 
+.detailed-view-toggle-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+
+.detailed-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.detailed-view-btn:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.detailed-view-btn .detail-arrow {
+  font-size: 0.72rem;
+  transition: transform 0.2s ease;
+}
+
+.detailed-view-btn .detail-arrow.open {
+  transform: rotate(180deg);
+}
+
 .badge-interactive {
   cursor: pointer;
   border: 1px solid transparent;

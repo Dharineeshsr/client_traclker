@@ -1142,7 +1142,13 @@
 
     container.innerHTML = `
       ${summaryHtml}
-      <div class="table-wrap mt-md">
+      <div class="detailed-view-toggle-bar">
+        <button type="button" class="detailed-view-btn" data-toggle-details>
+          <span>Detailed College Table</span>
+          <span class="detail-arrow" data-detail-arrow>▼</span>
+        </button>
+      </div>
+      <div class="table-wrap mt-md hidden" data-details-container>
         <table class="checklist-table">
           <thead>
             <tr>
@@ -1155,6 +1161,17 @@
           <tbody>${rowsHtml}</tbody>
         </table>
       </div>`;
+
+    const detailBtn = container.querySelector("[data-toggle-details]");
+    const detailTable = container.querySelector("[data-details-container]");
+    const detailArrow = container.querySelector("[data-detail-arrow]");
+    if (detailBtn && detailTable) {
+      detailBtn.addEventListener("click", () => {
+        const isHidden = detailTable.classList.contains("hidden");
+        detailTable.classList.toggle("hidden", !isHidden);
+        if (detailArrow) detailArrow.classList.toggle("open", isHidden);
+      });
+    }
 
     container.querySelectorAll("[data-toggle-incomplete]").forEach((toggleBtn) => {
       const type = toggleBtn.getAttribute("data-toggle-incomplete");
