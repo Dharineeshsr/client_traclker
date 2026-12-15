@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Background Base Gradient -->
+    <linearGradient id="bgBase" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5f3ff" />
+      <stop offset="45%" stop-color="#ece8fe" />
+      <stop offset="100%" stop-color="#e2dcfe" />
+    </linearGradient>
+
+    <!-- Deep Wave Gradient (left swoosh) -->
+    <linearGradient id="waveGradLeft" x1="0%" y1="100%" x2="80%" y2="0%">
+      <stop offset="0%" stop-color="#9375f9" stop-opacity="0.85" />
+      <stop offset="50%" stop-color="#a48afb" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#c4b5fd" stop-opacity="0.45" />
+    </linearGradient>
+
+    <!-- Secondary Wave Gradient -->
+    <linearGradient id="waveGradMid" x1="20%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#b8a5fc" stop-opacity="0.55" />
+      <stop offset="60%" stop-color="#c9bcfd" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#e0d7fe" stop-opacity="0.1" />
+    </linearGradient>
+
+    <!-- Top Right Wave Gradient -->
+    <linearGradient id="waveGradRight" x1="100%" y1="0%" x2="20%" y2="100%">
+      <stop offset="0%" stop-color="#7c5dfa" stop-opacity="0.35" />
+      <stop offset="50%" stop-color="#a78bfa" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#ddd6fe" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Top Left Oval Blob -->
+    <linearGradient id="blobGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b68f8" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#b49bfa" stop-opacity="0.15" />
+    </linearGradient>
+  </defs>
+
+  <!-- 1. Base Layer -->
+  <rect width="1920" height="1080" fill="url(#bgBase)" />
+
+  <!-- 2. Soft Background Organic Blobs -->
+  <circle cx="200" cy="150" r="380" fill="url(#blobGrad)" filter="blur(60px)" />
+  <circle cx="1750" cy="850" r="420" fill="url(#blobGrad)" filter="blur(70px)" />
+
+  <!-- 3. Upper Right Broad Diagonal Flow -->
+  <path d="M 950,-50 C 1200,120 1450,280 1950,220 L 1950,-50 Z" fill="url(#waveGradRight)" />
+
+  <!-- 4. Middle Gentle Undulating Stream Wave -->
+  <path d="M -100,580 C 320,530 680,680 1100,560 C 1520,440 1780,510 2050,450 L 2050,1150 L -100,1150 Z" fill="url(#waveGradMid)" />
+
+  <!-- 5. Signature Bold Diagonal Ribbon Wave (From bottom-left curving upward across screen) -->
+  <path d="M -150,1150 L -150,720 C 80,720 280,640 480,480 C 720,290 980,180 1350,120 C 1600,80 1820,110 2050,60 L 2050,-50 L 1800,-50 C 1500,-10 1280,40 1020,130 C 680,250 450,420 260,600 C 120,730 0,860 -150,920 Z" fill="url(#waveGradLeft)" />
+
+  <!-- 6. Secondary Crisp Accent Wave (Creating overlapping dimensional contours) -->
+  <path d="M -150,1150 L -150,890 C 100,880 320,790 520,620 C 760,420 1060,290 1450,230 C 1720,190 1920,220 2050,180 L 2050,260 C 1850,290 1620,290 1360,340 C 1000,420 720,580 480,780 C 300,930 110,1050 -150,1090 Z" fill="#ffffff" fill-opacity="0.32" />
+
+  <!-- 7. Bottom Corner Soft Wave -->
+  <path d="M -100,1080 L -100,950 C 150,940 380,820 620,710 C 880,590 1150,560 1450,580 C 1750,600 1920,540 2050,510 L 2050,1150 L -100,1150 Z" fill="#906ff7" fill-opacity="0.12" />
+</svg>

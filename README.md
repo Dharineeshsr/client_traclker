@@ -1,26 +1,71 @@
-# Client Tracker
+# Client Tracker (Full-Stack)
 
-A lightweight HTML, CSS, and JavaScript web application for **Admin** and **Faculty** users to manage client assignments, track daily **Client Activities** and **Calendar** completion, log **Grievances**, and sync all submissions directly to **Google Sheets** via Google Apps Script (no database required).
+A full-stack web application for **Admin** and **Faculty** to track daily client activities, calendar completion, training details, and grievances with dual persistence: **MySQL Database** and automated sync to **Google Sheets**.
 
-## Features
+---
 
-- **Role-Based Access**:
-  - **Admin** (`admin` / `admin123`): Create/delete faculties, add or remove assigned clients per faculty, view the live **Client Completion Dashboard** (Activities & Calendar progress), filter submissions, and configure Google Sheet sync.
-  - **Faculty** (e.g. `priya` / `pass123`, `arjun` / `pass123`): View their live **My Client Completion Dashboard** and submit daily updates across 3 tasks:
-    1. **Client Activities** (`Completed` / `Not Completed` with mandatory remarks if Not Completed)
-    2. **Calendar** (`Completed` / `Not Completed` per client with mandatory remarks if Not Completed)
-    3. **Grievances** (per-client text input)
+## Tech Stack
 
-## Files
+- **Frontend**: React 19 + Vite (located in [`client/`](client/))
+- **Backend**: Node.js + Express REST API ([`server.js`](server.js))
+- **Database**: MySQL (schema in [`schema.sql`](schema.sql))
+- **Spreadsheet Sync**: Google Sheets via Google Apps Script ([`google-apps-script.gs`](google-apps-script.gs))
 
-- `index.html` — Application views and checklist structure
-- `styles.css` — Responsive UI and completion dashboard styles
-- `app.js` — Client-side state, validation, dashboards, and Google Sheet sync
-- `google-apps-script.gs` — Google Apps Script Web App backend for Google Sheets
+---
 
-## Google Sheet Setup
+## Project Structure
 
-1. Open your Google Sheet and navigate to **Extensions → Apps Script**.
-2. Paste the contents of `google-apps-script.gs` into `Code.gs` and save.
+```
+TRIAL/
+├── client/                 # React Frontend (Vite)
+│   ├── src/
+│   │   ├── components/     # Dashboards, Checklists, Tables, Admin tools
+│   │   ├── services/api.js # API Client calling Node.js backend
+│   │   └── App.jsx         # Main App Shell & State
+│   └── package.json
+├── server.js               # Node.js Express API & Sheet Sync
+├── schema.sql              # MySQL Workbench table schemas & seed data
+├── google-apps-script.gs   # Google Apps Script code for Google Sheets sync
+├── .env                    # Database & Google Sheet configuration
+└── package.json            # Root scripts & orchestration
+```
+
+---
+
+## Setup & Running
+
+### 1. Database Setup (MySQL Workbench)
+1. Open MySQL Workbench and connect to your local MySQL instance.
+2. Open [`schema.sql`](schema.sql) and execute the script to create the `client_tracker` database, tables, and seed users.
+3. Verify your connection settings in [`.env`](.env) (DB_USER, DB_PASSWORD, DB_NAME, DB_PORT).
+
+### 2. Google Sheets Setup (Optional for Sheet Sync)
+1. In your Google Sheet, open **Extensions → Apps Script**.
+2. Paste the code from [`google-apps-script.gs`](google-apps-script.gs) into `Code.gs`.
 3. Click **Deploy → New deployment → Web app** (`Execute as: Me`, `Who has access: Anyone`).
-4. Copy the Web App URL and paste it into the **Google Sheet Sync** tab in the Admin Dashboard (or into `DEFAULT_SCRIPT_URL` in `app.js`).
+4. Copy the deployment URL into `GOOGLE_SCRIPT_URL` inside [`.env`](.env).
+
+### 3. Run the App
+
+From the root project folder:
+
+```powershell
+# Run both Frontend & Backend simultaneously:
+npm run dev
+```
+
+Alternatively, run in separate terminals:
+- **Backend only**: `npm run server` (runs at `http://localhost:5000`)
+- **Frontend only**: `npm run client` (runs Vite at `http://localhost:3000`)
+
+Open **`http://localhost:3000`** in your browser.
+
+---
+
+## Default Login Credentials
+
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| **Admin** | `admin` | `admin123` |
+| **Faculty** | `priya` | `pass123` |
+| **Faculty** | `arjun` | `pass123` |

@@ -15,6 +15,8 @@ const SPREADSHEET_ID = "1qVaJ33gq2IcBon1GbKCbOhm1onOAJRHNtytGzN6Pmns";
 const SUBMISSIONS_SHEET = "Submissions";
 const FACULTIES_SHEET = "Faculties";
 const TRAINING_SHEET = "Training Details";
+const VISITS_SHEET = "College Visits";
+const GRIEVANCES_SHEET = "Grievance Redressal";
 
 const SUBMISSIONS_HEADERS = [
   "Report ID",
@@ -56,7 +58,31 @@ const TRAINING_HEADERS = [
   "Year",
   "Training",
   "Strength",
+  "Trainer",
   "Created At"
+];
+
+const VISITS_HEADERS = [
+  "ID",
+  "Visit Type",
+  "Start Date",
+  "End Date",
+  "Duration",
+  "College Name",
+  "Training",
+  "Strength",
+  "Details",
+  "Created At"
+];
+
+const GRIEVANCES_HEADERS = [
+  "Resolution ID",
+  "Client Name",
+  "Report Date",
+  "Status",
+  "Remarks",
+  "Updated By",
+  "Updated At"
 ];
 
 function getSpreadsheet_() {
@@ -83,6 +109,8 @@ function initSheets_() {
   const subSheet = ensureSheet_(ss, SUBMISSIONS_SHEET, SUBMISSIONS_HEADERS);
   const facSheet = ensureSheet_(ss, FACULTIES_SHEET, FACULTIES_HEADERS);
   const trainSheet = ensureSheet_(ss, TRAINING_SHEET, TRAINING_HEADERS);
+  const visitSheet = ensureSheet_(ss, VISITS_SHEET, VISITS_HEADERS);
+  const grievSheet = ensureSheet_(ss, GRIEVANCES_SHEET, GRIEVANCES_HEADERS);
 
   // Seed default faculties if Faculties tab only has header row
   if (facSheet.getLastRow() === 1) {
@@ -95,13 +123,20 @@ function initSheets_() {
   // Seed sample training data if Training tab only has header row
   if (trainSheet.getLastRow() === 1) {
     const now = new Date().toISOString();
-    trainSheet.appendRow(["tr-1", "online", "3 Days", "", "", "09:30 AM - 04:30 PM", "NPR", "3rd Year", "Full Stack Web Development", "120", now]);
-    trainSheet.appendRow(["tr-2", "online", "5 Days", "", "", "10:00 AM - 04:00 PM", "AVS", "2nd Year", "Python & Data Science", "90", now]);
-    trainSheet.appendRow(["tr-3", "online", "2 Days", "", "", "09:00 AM - 03:00 PM", "SINCET", "1st Year", "Soft Skills & Aptitude", "150", now]);
-    trainSheet.appendRow(["tr-4", "offline", "4 Days", "2026-11-15", "2026-11-18", "09:30 AM - 04:30 PM", "IFET", "3rd Year", "Embedded Systems & IoT", "80", now]);
+    trainSheet.appendRow(["tr-1", "online", "3 Days", "", "", "09:30 AM - 04:30 PM", "NPR", "3rd Year", "Full Stack Web Development", "120", "John Doe", now]);
+    trainSheet.appendRow(["tr-2", "online", "5 Days", "", "", "10:00 AM - 04:00 PM", "AVS", "2nd Year", "Python & Data Science", "90", "Jane Smith", now]);
+    trainSheet.appendRow(["tr-3", "online", "2 Days", "", "", "09:00 AM - 03:00 PM", "SINCET", "1st Year", "Soft Skills & Aptitude", "150", "Alex Johnson", now]);
+    trainSheet.appendRow(["tr-4", "offline", "4 Days", "2026-11-15", "2026-11-18", "09:30 AM - 04:30 PM", "IFET", "3rd Year", "Embedded Systems & IoT", "80", "Michael Brown", now]);
   }
 
-  return { subSheet, facSheet, trainSheet };
+  // Seed sample college visits data if College Visits tab only has header row
+  if (visitSheet.getLastRow() === 1) {
+    const now = new Date().toISOString();
+    visitSheet.appendRow(["vis-1", "our_faculty", "2026-11-14", "2026-11-16", "3 Days", "NPR", "Full Stack Web Bootcamp", "120", "Conducted practical web sessions", now]);
+    visitSheet.appendRow(["vis-2", "other_faculty", "2026-11-20", "2026-11-21", "2 Days", "AVS", "AI & ML Workshop", "90", "External expert guest lecture", now]);
+  }
+
+  return { subSheet, facSheet, trainSheet, visitSheet, grievSheet };
 }
 
 function jsonResponse_(obj) {
@@ -138,10 +173,11 @@ function readAllData_() {
     const row = trainValues[i];
     if (!row[0] && !row[1] && !row[2]) continue;
 
-    // Check if new 11-column format or legacy 8-column format
+    // Check if new 11/12-column format or legacy format
     if (row.length >= 10 && (String(row[1]).toLowerCase() === "online" || String(row[1]).toLowerCase() === "offline")) {
       const sDate = row[3] instanceof Date ? Utilities.formatDate(row[3], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(row[3] || "");
       const eDate = row[4] instanceof Date ? Utilities.formatDate(row[4], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(row[4] || "");
+      const hasTrainerCol = row.length >= 12;
       trainingDetails.push({
         id: String(row[0] || ("tr-" + i)),
         trainingType: String(row[1] || "online").toLowerCase(),
@@ -153,7 +189,10 @@ function readAllData_() {
         year: String(row[7] || ""),
         training: String(row[8] || ""),
         strength: String(row[9] || ""),
-        createdAt: row[10] instanceof Date ? row[10].toISOString() : String(row[10] || "")
+        trainer: hasTrainerCol ? String(row[10] || "") : "",
+        createdAt: hasTrainerCol
+          ? (row[11] instanceof Date ? row[11].toISOString() : String(row[11] || ""))
+          : (row[10] instanceof Date ? row[10].toISOString() : String(row[10] || ""))
       });
     } else {
       // Legacy 8-column layout without trainingType/startDate/endDate -> default to online
@@ -168,9 +207,31 @@ function readAllData_() {
         year: String(row[4] || ""),
         training: String(row[5] || ""),
         strength: String(row[6] || ""),
+        trainer: "",
         createdAt: row[7] instanceof Date ? row[7].toISOString() : String(row[7] || "")
       });
     }
+  }
+
+  const visitValues = visitSheet.getDataRange().getValues();
+  const collegeVisits = [];
+  for (let i = 1; i < visitValues.length; i++) {
+    const row = visitValues[i];
+    if (!row[0] && !row[1] && !row[5]) continue;
+    const sDate = row[2] instanceof Date ? Utilities.formatDate(row[2], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(row[2] || "");
+    const eDate = row[3] instanceof Date ? Utilities.formatDate(row[3], Session.getScriptTimeZone(), "yyyy-MM-dd") : String(row[3] || "");
+    collegeVisits.push({
+      id: String(row[0] || ("vis-" + i)),
+      visitType: String(row[1] || "our_faculty").toLowerCase(),
+      startDate: sDate,
+      endDate: eDate,
+      duration: String(row[4] || ""),
+      collegeName: String(row[5] || ""),
+      training: String(row[6] || ""),
+      strength: String(row[7] || ""),
+      details: String(row[8] || ""),
+      createdAt: row[9] instanceof Date ? row[9].toISOString() : String(row[9] || "")
+    });
   }
 
   const subValues = subSheet.getDataRange().getValues();
@@ -249,7 +310,7 @@ function readAllData_() {
   }
 
   const reports = Object.keys(grouped).map(function (k) { return grouped[k]; });
-  return { ok: true, faculties: faculties, reports: reports, trainingDetails: trainingDetails };
+  return { ok: true, faculties: faculties, reports: reports, trainingDetails: trainingDetails, collegeVisits: collegeVisits };
 }
 
 function doGet(e) {
@@ -407,6 +468,7 @@ function doPost(e) {
         row.year || "",
         row.training || "",
         row.strength || "",
+        row.trainer || "",
         row.createdAt || new Date().toISOString()
       ]);
       return jsonResponse_({ ok: true });
@@ -416,6 +478,16 @@ function doPost(e) {
       const id = String(body.id || "");
       deleteMatchingRows_(trainSheet, function (r) {
         return String(r[0]) === id;
+      });
+      return jsonResponse_({ ok: true });
+    }
+
+    if (action === "bulkDeleteTrainingRows") {
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      const idSet = {};
+      ids.forEach(function (id) { idSet[id] = true; });
+      deleteMatchingRows_(trainSheet, function (r) {
+        return Boolean(idSet[String(r[0])]);
       });
       return jsonResponse_({ ok: true });
     }
@@ -442,6 +514,7 @@ function doPost(e) {
           row.year || "",
           row.training || "",
           row.strength || "",
+          row.trainer || "",
           row.createdAt || new Date().toISOString()
         ];
       });
@@ -451,6 +524,104 @@ function doPost(e) {
         trainSheet.getRange(startRow, 1, rowsToAdd.length, TRAINING_HEADERS.length).setValues(rowsToAdd);
       }
       return jsonResponse_({ ok: true, count: rowsToAdd.length });
+    }
+
+    if (action === "saveVisitRow") {
+      const row = body.visitRow;
+      if (!row || !row.collegeName) {
+        return jsonResponse_({ ok: false, error: "Missing visit row data" });
+      }
+
+      deleteMatchingRows_(visitSheet, function (r) {
+        return String(r[0]) === String(row.id);
+      });
+
+      visitSheet.appendRow([
+        row.id,
+        row.visitType || "our_faculty",
+        row.startDate || "",
+        row.endDate || "",
+        row.duration || "",
+        row.collegeName || "",
+        row.training || "",
+        row.strength || "",
+        row.details || "",
+        row.createdAt || new Date().toISOString()
+      ]);
+      return jsonResponse_({ ok: true });
+    }
+
+    if (action === "deleteVisitRow") {
+      const id = String(body.id || "");
+      deleteMatchingRows_(visitSheet, function (r) {
+        return String(r[0]) === id;
+      });
+      return jsonResponse_({ ok: true });
+    }
+
+    if (action === "bulkDeleteVisitRows") {
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      const idSet = {};
+      ids.forEach(function (id) { idSet[id] = true; });
+      deleteMatchingRows_(visitSheet, function (r) {
+        return Boolean(idSet[String(r[0])]);
+      });
+      return jsonResponse_({ ok: true });
+    }
+
+    if (action === "bulkSaveVisitRows") {
+      const rows = body.rows || [];
+      const replaceAll = Boolean(body.replaceAll);
+      if (replaceAll) {
+        const lastRow = visitSheet.getLastRow();
+        if (lastRow > 1) {
+          visitSheet.deleteRows(2, lastRow - 1);
+        }
+      }
+
+      const rowsToAdd = rows.map(function (row) {
+        return [
+          row.id || ("vis-" + Date.now() + "-" + Math.random().toString(36).substr(2, 4)),
+          row.visitType || "our_faculty",
+          row.startDate || "",
+          row.endDate || "",
+          row.duration || "",
+          row.collegeName || "",
+          row.training || "",
+          row.strength || "",
+          row.details || "",
+          row.createdAt || new Date().toISOString()
+        ];
+      });
+
+      if (rowsToAdd.length > 0) {
+        const startRow = visitSheet.getLastRow() + 1;
+        visitSheet.getRange(startRow, 1, rowsToAdd.length, VISITS_HEADERS.length).setValues(rowsToAdd);
+      }
+      return jsonResponse_({ ok: true, count: rowsToAdd.length });
+    }
+
+    if (action === "saveGrievanceResolution") {
+      const res = body.resolution;
+      if (!res || !res.clientName || !res.reportDate) {
+        return jsonResponse_({ ok: false, error: "Missing grievance resolution data" });
+      }
+
+      deleteMatchingRows_(grievSheet, function (r) {
+        return String(r[0]) === String(res.id) ||
+          (String(r[1]) === String(res.clientName) && String(r[2]) === String(res.reportDate));
+      });
+
+      grievSheet.appendRow([
+        res.id,
+        res.clientName,
+        res.reportDate,
+        res.status || "not_solved",
+        res.remarks || "",
+        res.updatedBy || "",
+        res.updatedAt || new Date().toISOString()
+      ]);
+      return jsonResponse_({ ok: true });
     }
 
     return jsonResponse_({ ok: false, error: "Unknown POST action: " + action });

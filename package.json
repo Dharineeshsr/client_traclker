@@ -1,16 +1,22 @@
 {
-  "name": "client-tracker-backend",
-  "version": "1.0.0",
-  "description": "24/7 TiDB & MySQL Backend for Client Tracker Portal",
+  "name": "client-tracker-fullstack",
+  "version": "2.0.0",
+  "description": "Client Tracker Portal with React Frontend, Node.js Backend, MySQL Workbench Database & Google Sheets Sync",
   "main": "server.js",
   "scripts": {
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "node --watch server.js",
+    "client": "npm run dev --prefix client",
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "build:client": "npm run build --prefix client"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "mysql2": "^3.9.7"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
   }
 }

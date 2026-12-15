@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f5f8f6">
+<title>College Onboarding & Activity Execution | Standard Operating Procedure</title>
+<style>
+:root{
+ --ink:#20332f;--muted:#687873;--green:#236b58;--green2:#e7f1ec;--mint:#f3f8f5;
+ --line:#dce7e1;--paper:#fff;--bg:#f4f7f5;--gold:#b68b4a;--gold-bg:#faf5e9;
+ --blue:#456b82;--blue-bg:#edf3f7;--shadow:0 12px 36px rgba(28,59,47,.07);
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1240px;margin:auto;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;letter-spacing:.02em;font-size:13px}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800}
+.top-actions{display:flex;gap:9px;align-items:center}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 13px;border-radius:9px;font-weight:650;font-size:12px;cursor:pointer}
+.btn.primary{background:var(--green);color:#fff;border-color:var(--green)}
+.layout{max-width:1240px;margin:28px auto 70px;padding:0 24px;display:grid;grid-template-columns:245px minmax(0,1fr);gap:26px;align-items:start}
+.sidebar{position:sticky;top:76px;background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:var(--shadow)}
+.side-label{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#87958f;font-weight:800;margin:2px 0 12px}
+.nav a{display:flex;gap:10px;padding:8px 9px;border-radius:8px;color:#586963;font-size:12px;font-weight:600;line-height:1.35}
+.nav a:hover{background:var(--mint);color:var(--green);text-decoration:none}
+.nav .num{color:#9aa9a2;font-variant-numeric:tabular-nums}
+.content{min-width:0}
+.hero{background:linear-gradient(125deg,#173f36 0%,#276b58 72%,#3c806b 100%);color:white;border-radius:20px;padding:48px 48px 42px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.hero:after{content:"";position:absolute;width:340px;height:340px;border:1px solid rgba(255,255,255,.13);border-radius:50%;right:-90px;top:-170px;box-shadow:0 0 0 35px rgba(255,255,255,.035),0 0 0 75px rgba(255,255,255,.025)}
+.eyebrow{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#c6ddd3;font-weight:800}
+.hero h1{font-size:clamp(30px,4vw,48px);line-height:1.12;letter-spacing:-.04em;max-width:760px;margin:17px 0 16px;font-weight:760}
+.hero p{color:#e0eee8;max-width:690px;margin:0;font-size:15px}
+.hero-meta{display:flex;gap:9px;flex-wrap:wrap;margin-top:27px}
+.pill{border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.09);padding:6px 10px;border-radius:99px;font-size:10px;color:#f1f7f4;font-weight:650}
+.intro-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:15px;margin:18px 0 34px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.panel h3{margin:0 0 7px;font-size:14px}.panel p{margin:0;color:var(--muted);font-size:13px}
+.panel.soft{background:var(--green2);border-color:#d5e5dc}
+.panel.soft strong{color:var(--green)}
+.section{scroll-margin-top:88px;margin:34px 0}
+.section-head{display:flex;align-items:flex-start;gap:15px;margin-bottom:15px}
+.section-no{flex:0 0 42px;height:42px;border-radius:12px;background:var(--green2);color:var(--green);display:grid;place-items:center;font-size:14px;font-weight:800}
+.section-kicker{font-size:10px;text-transform:uppercase;letter-spacing:.15em;color:#82918a;font-weight:800}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.025em;margin:3px 0 5px}
+.section-desc{margin:0;color:var(--muted);font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:21px 23px;margin:12px 0;box-shadow:0 4px 18px rgba(28,59,47,.025)}
+.card h3{font-size:15px;margin:0 0 8px}
+.card p{margin:6px 0;color:#5f7069;font-size:13px}
+.card ul,.card ol{padding-left:19px;margin:8px 0;color:#53645d;font-size:13px}
+.card li{padding:2px 0}
+.tag{display:inline-block;background:var(--mint);color:var(--green);border-radius:5px;padding:3px 7px;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:9px}
+.resource-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:13px}
+.resource{display:flex;align-items:flex-start;gap:11px;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fcfdfc;min-width:0}
+.resource-icon{width:29px;height:29px;flex:0 0 29px;border-radius:8px;background:var(--blue-bg);color:var(--blue);display:grid;place-items:center;font-size:12px;font-weight:800}
+.resource strong{display:block;font-size:12px;line-height:1.4}
+.resource small{display:block;color:#84928c;font-size:10px;margin-top:3px}
+.resource a{font-weight:700;font-size:12px}
+.callout{border-left:3px solid var(--gold);background:var(--gold-bg);padding:13px 16px;border-radius:0 9px 9px 0;margin:14px 0;color:#6e5b38;font-size:12px}
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:15px 0}
+.flow-step{background:#f8fbf9;border:1px solid var(--line);border-radius:11px;padding:13px 11px;position:relative}
+.flow-step b{display:block;color:var(--green);font-size:10px;letter-spacing:.08em;margin-bottom:6px}
+.flow-step strong{display:block;font-size:12px;line-height:1.35}
+.flow-step span{display:block;font-size:10px;color:var(--muted);margin-top:5px}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0}
+th{text-align:left;background:#f1f6f3;color:#53665e;font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+td{color:#586961}
+.code{background:#f3f6f4;border:1px solid var(--line);padding:11px 13px;border-radius:9px;font:11px/1.7 ui-monospace,SFMono-Regular,monospace;color:#365448;overflow-wrap:anywhere}
+.checklist{list-style:none!important;padding:0!important}
+.checklist li{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed #e4ebe7}
+.check{width:16px;height:16px;border:1.5px solid #9db7aa;border-radius:4px;flex:0 0 16px;margin-top:2px}
+.footer{border-top:1px solid var(--line);margin-top:48px;padding:22px 0;color:#89968f;font-size:10px;display:flex;justify-content:space-between;gap:12px}
+.note{font-size:11px;color:#84928c}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{position:relative;top:auto}.nav{display:grid;grid-template-columns:repeat(2,1fr)}.hero{padding:35px 28px}.intro-grid{grid-template-columns:1fr}.flow{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.topbar-inner{padding:10px 14px}.layout{padding:0 13px;margin-top:15px}.sidebar{padding:14px}.nav{grid-template-columns:1fr 1fr}.resource-grid{grid-template-columns:1fr}.flow{grid-template-columns:1fr}.hero{padding:29px 22px}.hero h1{font-size:32px}.footer{display:block}.top-actions .btn{padding:7px 9px}}
+@media print{
+ body{background:#fff;font-size:11px}.topbar,.sidebar,.top-actions{display:none!important}.layout{display:block;margin:0;padding:0;max-width:none}.hero{border-radius:0;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact;padding:35px}.section{break-inside:avoid;margin:24px 0}.card,.panel{box-shadow:none;break-inside:avoid}.resource a:after{content:" (" attr(href) ")";font-size:8px;color:#667}.footer{margin-top:20px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+ <div class="topbar-inner">
+  <div class="brand"><span class="brand-mark">CO</span><span>COLLEGE OPERATIONS · SOP</span></div>
+  <div class="top-actions"><button class="btn" onclick="window.print()">Print / Save PDF</button><button class="btn primary" onclick="document.getElementById('workflow').scrollIntoView({behavior:'smooth'})">View process flow</button></div>
+ </div>
+</header>
+<div class="layout">
+<aside class="sidebar">
+ <div class="side-label">Document navigation</div>
+ <nav class="nav">
+  <a href="#overview"><span class="num">00</span> Overview</a>
+  <a href="#calendar"><span class="num">01</span> Calendar planning</a>
+  <a href="#method"><span class="num">02</span> Preparation methodology</a>
+  <a href="#planning"><span class="num">03</span> Planning sheet</a>
+  <a href="#activities"><span class="num">04</span> Activity selection</a>
+  <a href="#outreach"><span class="num">05</span> Outreach activities</a>
+  <a href="#documentation"><span class="num">06</span> Activity documentation</a>
+  <a href="#forms"><span class="num">07</span> Google Forms</a>
+  <a href="#rubrics"><span class="num">08</span> Evaluation & rubrics</a>
+  <a href="#launch"><span class="num">09</span> Activity launch</a>
+  <a href="#closure"><span class="num">10</span> Evaluation & closure</a>
+  <a href="#checklist"><span class="num">11</span> Readiness checklist</a>
+ </nav>
+ <div class="callout" style="margin-top:16px"><strong>How to use this manual</strong><br>Follow the sections in sequence. Open the linked reference materials at each stage and complete the expected output before proceeding.</div>
+</aside>
+
+<main class="content">
+<section class="hero" id="overview">
+ <div class="eyebrow">Operational framework · College onboarding</div>
+ <h1>College Onboarding &<br>Activity Execution</h1>
+ <p>Standard Operating Procedure for structured calendar planning, activity preparation, approvals, student communication, execution and evaluation.</p>
+ <div class="hero-meta"><span class="pill">MASTER SOP</span><span class="pill">COLLEGE COORDINATORS</span><span class="pill">END-TO-END PROCESS</span></div>
+</section>
+
+<div class="intro-grid">
+ <div class="panel"><h3>Purpose of this document</h3><p>To provide a consistent, step-by-step operating process for colleges joining the programme. This manual brings the planning sequence, required actions, approval stages and supporting templates into one navigable reference.</p></div>
+ <div class="panel soft"><h3>Operating principle</h3><p><strong>Plan → Prepare → Submit for approval → Update → Communicate → Evaluate.</strong><br>Use the prescribed formats and reference materials throughout the process.</p></div>
+</div>
+
+<section class="section" id="workflow">
+ <div class="section-head"><div class="section-no">FLOW</div><div><div class="section-kicker">At a glance</div><h2>End-to-end operating sequence</h2><p class="section-desc">The sequence below organizes the activities and controls described in the source SOP.</p></div></div>
+ <div class="card">
+  <div class="flow">
+   <div class="flow-step"><b>01 · PLAN</b><strong>Build the calendar</strong><span>Categories, calendar template and action plan</span></div>
+   <div class="flow-step"><b>02 · ORGANIZE</b><strong>Prepare activities</strong><span>Planning sheet, activity bank and outreach</span></div>
+   <div class="flow-step"><b>03 · DOCUMENT</b><strong>Prepare activity assets</strong><span>Instructions, naming format and form</span></div>
+   <div class="flow-step"><b>04 · APPROVE</b><strong>Submit for review</strong><span>Obtain approval before the activity is floated</span></div>
+   <div class="flow-step"><b>05 · EXECUTE</b><strong>Launch and evaluate</strong><span>Team communication, evaluation sheet and approval</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="section" id="calendar">
+ <div class="section-head"><div class="section-no">01</div><div><div class="section-kicker">Planning foundation</div><h2>Calendar Planning</h2><p class="section-desc">Establish the semester activity calendar using the prescribed structure and category references.</p></div></div>
+ <div class="card">
+  <span class="tag">Objective</span><p>Prepare a structured calendar that organizes activities across the programme's activity categories.</p>
+  <h3>Reference materials</h3>
+  <div class="resource-grid">
+   <div class="resource"><span class="resource-icon">01</span><div><strong>Sample calendar – 15 categories</strong><small>Reference for category-wise calendar planning</small><a href="https://docs.google.com/spreadsheets/d/18GdnCEbZMzQH7SoppvLUoXS0zzYjBC0AH1IRXzNja6g/edit?usp=sharing" target="_blank" rel="noopener">Open sample calendar ↗</a></div></div>
+   <div class="resource"><span class="resource-icon">02</span><div><strong>Calendar template</strong><small>Template to be used for preparation</small><a href="https://docs.google.com/spreadsheets/d/1dqtmasVeaMSRXZ_LtsyTBs5dJ3E23dNYuF-u9MfUdVc/edit?usp=sharing" target="_blank" rel="noopener">Open calendar template ↗</a></div></div>
+  </div>
+  <div class="callout">Use the prescribed calendar template. Refer to the sample calendar to understand the intended structure and the 15-category arrangement.</div>
+  <p><strong>Expected output:</strong> A semester calendar prepared in the prescribed template.</p>
+ </div>
+</section>
+
+<section class="section" id="method">
+ <div class="section-head"><div class="section-no">02</div><div><div class="section-kicker">Planning approach</div><h2>Calendar Preparation Methodology</h2><p class="section-desc">Understand the planning approach before populating the operational planning sheet.</p></div></div>
+ <div class="card">
+  <span class="tag">Objective</span><p>Use the calendar preparation action plan and examples as the reference for organizing the semester calendar.</p>
+  <div class="resource-grid">
+   <div class="resource"><span class="resource-icon">↗</span><div><strong>Calendar Preparation Action Plan & Examples</strong><small>Methodology and worked examples</small><a href="https://docs.google.com/document/d/1uOhTtRE8nCFo02r27lfKzqS-Cap8dHfb4s8nz0LJJz8/edit?tab=t.k142z94s91xe" target="_blank" rel="noopener">Open action plan ↗</a></div></div>
+  </div>
+  <p><strong>Expected output:</strong> A calendar organized in accordance with the action plan and examples.</p>
+ </div>
+</section>
+
+<section class="section" id="planning">
+ <div class="section-head"><div class="section-no">03</div><div><div class="section-kicker">Operational schedule</div><h2>Activity Planning Sheet</h2><p class="section-desc">Translate the planned calendar into an actionable activity schedule.</p></div></div>
+ <div class="card">
+  <span class="tag">Objective</span><p>Maintain the planned activities and required dates in the designated planning sheet.</p>
+  <ul><li>Fill in the required dates based on the college's data and calendar.</li><li>Organize the activities planned for the relevant period.</li><li>Update the activity details in the planning sheet as required.</li></ul>
+  <div class="resource"><span class="resource-icon">↗</span><div><strong>Work Calendar – Rewards – Planning Sheet</strong><small>Working sheet for activity planning</small><a href="https://docs.google.com/spreadsheets/d/1nP_vdn7qR8NoJFk026cc3woiGknhxGdiNzy9x0blg-0/edit?usp=sharing" target="_blank" rel="noopener">Open planning sheet ↗</a></div></div>
+  <p><strong>Expected output:</strong> An updated planning sheet with required dates and planned activities.</p>
+ </div>
+</section>
+
+<section class="section" id="activities">
+ <div class="section-head"><div class="section-no">04</div><div><div class="section-kicker">Activity development</div><h2>Activity Selection & Preparation</h2><p class="section-desc">Identify suitable activities from the available activity references.</p></div></div>
+ <div class="card">
+  <span class="tag">Objective</span><p>Use the activity reference bank to identify activities for inclusion in the college plan.</p>
+  <div class="resource-grid">
+   <div class="resource"><span class="resource-icon">30+</span><div><strong>RP Activity List</strong><small>Reference list of 30+ activities</small><a href="https://docs.google.com/spreadsheets/d/1r1W1OMiYyP2Gcwr_XvOfntrJwYUufyGV_dl5IGqXWJc/edit?usp=sharing" target="_blank" rel="noopener">Open activity list ↗</a></div></div>
+   <div class="resource"><span class="resource-icon">↗</span><div><strong>Forums List</strong><small>Reference list of forums</small><a href="https://docs.google.com/document/d/1Bipk7v0ZM5uz9Y0vFWwy0S2Jibw7ze8a-Vx_cX3upXU/edit?tab=t.0" target="_blank" rel="noopener">Open forums list ↗</a></div></div>
+  </div>
+  <p><strong>Expected output:</strong> A selected activity list ready for planning and documentation.</p>
+ </div>
+</section>
+
+<section class="section" id="outreach">
+ <div class="section-head"><div class="section-no">05</div><div><div class="section-kicker">Extended engagement</div><h2>Outreach Activity Planning</h2><p class="section-desc">Refer to the outreach activity collection when planning outreach-oriented activities.</p></div></div>
+ <div class="card">
+  <span class="tag">Reference</span><p>The source SOP identifies a separate list of outreach activities. Use this list as the reference when organizing outreach activity plans.</p>
+  <div class="resource">
+   <span class="resource-icon">↗</span><div><strong>Outreach Activities List</strong><small>Supporting activity reference</small><a href="https://docs.google.com/document/d/1yff-oGeta_0jrzkn68bV-Y-T9Z5ETvXROP3YszhzzKs/edit?tab=t.hukuekhyjwob" target="_blank" rel="noopener">Open outreach list ↗</a></div>
+  </div>
+  <p><strong>Expected output:</strong> Outreach activities identified for consideration in the activity plan.</p>
+ </div>
+</section>
+
+<section class="section" id="documentation">
+ <div class="section-head"><div class="section-no">06</div><div><div class="section-kicker">Standardization</div><h2>Activity Documentation</h2><p class="section-desc">Prepare activity instructions and follow the prescribed activity naming format.</p></div></div>
+ <div class="card">
+  <span class="tag">Objective</span><p>Ensure activity information is documented in a consistent format before submission for approval.</p>
+  <div class="resource-grid">
+   <div class="resource"><span class="resource-icon">A</span><div><strong>Sample Activity Instruction Format</strong><small>Reference for preparing activity instructions</small><a href="https://docs.google.com/document/d/1sOBgJaqozes2UVEtWEdbUaH_iw1AMH4qZzE9ENYCqxQ/edit?tab=t.0" target="_blank" rel="noopener">Open instruction format ↗</a></div></div>
+   <div class="resource"><span class="resource-icon">B</span><div><strong>Sample Activity Format / Naming Reference</strong><small>Reference document linked in the source SOP</small><a href="https://docs.google.com/document/d/11-ELmLULopjqkgpOzCoBLe31Vtta7iOrchudec1NikQ/edit?usp=sharing" target="_blank" rel="noopener">Open sample format ↗</a></div></div>
+  </div>
+  <p><strong>Expected output:</strong> Activity documentation prepared using the prescribed reference formats.</p>
+ </div>
+</section>
+
+<section class="section" id="forms">
+ <div class="section-head"><div class="section-no">07</div><div><div class="section-kicker">Submission setup</div><h2>Google Form Preparation</h2><p class="section-desc">Create the activity submission form using the naming convention and settings documented in the source SOP.</p></div></div>
+ <div class="card">
+  <span class="tag">Form naming convention</span>
+  <div class="code">GF_[Audience]_[Batch]_[Semester]_[Date]_[Activity Name]_[Activity Type]_[Points]_[College Name]</div>
+  <p class="note">Illustrative structure based on the naming examples in the source document. Retain the prescribed components and sequence.</p>
+  <table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>
+   <tr><td><strong>GF</strong></td><td>Google Form</td></tr><tr><td><strong>All</strong></td><td>All students</td></tr><tr><td><strong>Elite</strong></td><td>Elite students</td></tr><tr><td><strong>Other</strong></td><td>Specific students only</td></tr><tr><td><strong>B25-29</strong></td><td>Batch number</td></tr><tr><td><strong>S2</strong></td><td>Semester number</td></tr><tr><td><strong>RPA</strong></td><td>Reward Point Activity</td></tr><tr><td><strong>SPL</strong></td><td>Special Activity (Elite)</td></tr><tr><td><strong>OTA</strong></td><td>Other Activity (events, competitions, etc.)</td></tr>
+  </tbody></table>
+  <h3>Mandatory form settings</h3>
+  <ul class="checklist">
+   <li><span class="check"></span><span><strong>Limit to 1 response</strong> – enable the setting.</span></li>
+   <li><span class="check"></span><span><strong>Verified email address</strong> – collect verified email addresses.</span></li>
+   <li><span class="check"></span><span><strong>Quiz activities</strong> – enable “Make this a quiz” whenever the activity is a quiz.</span></li>
+  </ul>
+  <div class="resource-grid">
+   <div class="resource"><span class="resource-icon">FORM</span><div><strong>Sample AI Prompting Activity Form</strong><small>Submission form reference</small><a href="https://docs.google.com/forms/d/143G6MXdhOu8BkIShm1IMhe-zH4xPLylTJE61VXN-F40/edit?usp=forms_home&amp;ouid=100640763619587252222&amp;ths=true" target="_blank" rel="noopener">Open sample form ↗</a></div></div>
+   <div class="resource"><span class="resource-icon">QUIZ</span><div><strong>Sample Newspaper Quiz Form</strong><small>Quiz form reference</small><a href="https://forms.gle/2LwvwPgkJorFKSoDA" target="_blank" rel="noopener">Open quiz form ↗</a></div></div>
+  </div>
+  <div class="callout">The original PDF includes screenshots of the Google Forms settings on pages 3 and 4. Refer to those screenshots alongside the three mandatory settings above.</div>
+  <p><strong>Expected output:</strong> A correctly named activity submission form with the required settings enabled.</p>
+ </div>
+</section>
+
+<section class="section" id="rubrics">
+ <div class="section-head"><div class="section-no">08</div><div><div class="section-kicker">Assessment framework</div><h2>Evaluation & Rubrics</h2><p class="section-desc">Use activity-specific evaluation criteria to assess submissions.</p></div></div>
+ <div class="card">
+  <span class="tag">Sample evaluation criteria from source</span>
+  <h3>Google Drive Accessibility</h3>
+  <table><thead><tr><th>Criterion</th><th>Marks</th></tr></thead><tbody><tr><td>Implementation screenshot</td><td>5</td></tr><tr><td>File upload as PDF</td><td>5</td></tr><tr><td>PDF format with view access</td><td>5</td></tr><tr><td>Submission as Drive link</td><td>5</td></tr><tr><th>Total</th><th>20</th></tr></tbody></table>
+  <h3>LinkedIn Activity</h3><p>Number of valid profiles submitted equal to 10 alumni – 10 marks. <strong>Total: 10 marks.</strong></p>
+  <h3>Poster Design Challenge</h3>
+  <table><thead><tr><th>Criterion</th><th>Marks</th></tr></thead><tbody>
+   <tr><td>Understanding of theme and message clarity</td><td>5</td></tr><tr><td>Creativity and originality of poster design</td><td>5</td></tr><tr><td>Use of design principles (layout, balance, hierarchy, colour)</td><td>5</td></tr><tr><td>Visual quality (images, alignment, clarity)</td><td>5</td></tr><tr><td>Submission standards and Canva link accessibility</td><td>5</td></tr><tr><th>Total</th><th>25</th></tr>
+  </tbody></table>
+  <div class="callout">These are examples from the source document. The criteria and marks shown are activity-specific samples, not a universal rubric for every activity.</div>
+  <div class="resource"><span class="resource-icon">↗</span><div><strong>Sample Rubric Reference</strong><small>Supporting rubric document</small><a href="https://docs.google.com/document/d/1xpMEbbwf7NVDfEPrlyA5X__FeOlEYPWO2UNSWtXS5A8/edit?usp=sharing" target="_blank" rel="noopener">Open rubric reference ↗</a></div></div>
+ </div>
+</section>
+
+<section class="section" id="launch">
+ <div class="section-head"><div class="section-no">09</div><div><div class="section-kicker">Student communication</div><h2>Activity Launch & Communication</h2><p class="section-desc">Prepare the activity communication in the standard format. The source SOP assigns student communication to our team.</p></div></div>
+ <div class="card">
+  <span class="tag">Required communication fields</span>
+  <ol><li>Activity number</li><li>Name of activity</li><li>Activity launch date</li><li>Submission date and deadline</li><li>Reward points</li><li>Topics / tasks</li><li>Events guideline and syllabus link</li><li>Activity submission link</li></ol>
+  <div class="resource-grid">
+   <div class="resource"><span class="resource-icon">DOC</span><div><strong>Sample Activity Communication Format</strong><small>Reference for activity instructions shared with students</small><a href="https://docs.google.com/document/d/11-ELmLULopjqkgpOzCoBLe31Vtta7iOrchudec1NikQ/edit?usp=sharing" target="_blank" rel="noopener">Open sample format ↗</a></div></div>
+   <div class="resource"><span class="resource-icon">EX</span><div><strong>1 Min Video Submission – Sample</strong><small>Example shown on page 5 of the source PDF</small><a href="https://docs.google.com/document/d/1Scc7xX_YXnCr0uq1XhkoJgYw_T6_aptR/edit?usp=sharing&amp;ouid=105456922448224688212&amp;rtpof=true&amp;sd=true" target="_blank" rel="noopener">Open guideline / syllabus ↗</a></div></div>
+  </div>
+  <div class="callout"><strong>Communication control:</strong> The activity will be communicated to students by our team only. College coordinators should not independently float the activity unless the process owner authorizes it.</div>
+ </div>
+</section>
+
+<section class="section" id="closure">
+ <div class="section-head"><div class="section-no">10</div><div><div class="section-kicker">Post-activity process</div><h2>Evaluation & Closure</h2><p class="section-desc">Complete the post-activity documentation and obtain approval before evaluation begins.</p></div></div>
+ <div class="card">
+  <h3>Mandatory activity launch and evaluation stages</h3>
+  <div class="flow" style="grid-template-columns:1fr">
+   <div class="flow-step"><b>STAGE 01</b><strong>Prepare syllabus & submission form</strong><span>Prepare both for the activity planned to launch.</span></div>
+   <div class="flow-step"><b>STAGE 02</b><strong>Obtain approval from our team</strong><span>Submit the prepared materials for review and approval.</span></div>
+   <div class="flow-step"><b>STAGE 03</b><strong>Update the planning sheet</strong><span>Update the approved format and activity details in the planning sheet.</span></div>
+   <div class="flow-step"><b>STAGE 04</b><strong>Activity communication by our team</strong><span>Our team communicates the activity to students.</span></div>
+   <div class="flow-step"><b>STAGE 05</b><strong>Update evaluation sheet & obtain approval</strong><span>After the activity is completed, update the evaluation sheet, obtain approval and then begin evaluation.</span></div>
+  </div>
+  <div class="callout">Do not skip approval stages. In particular, evaluation begins only after the evaluation sheet has been updated and approved, as specified in the source SOP.</div>
+ </div>
+</section>
+
+<section class="section" id="checklist">
+ <div class="section-head"><div class="section-no">✓</div><div><div class="section-kicker">Operational control</div><h2>College Coordinator Readiness Checklist</h2><p class="section-desc">A concise checklist to use when preparing an activity for review.</p></div></div>
+ <div class="card">
+  <ul class="checklist">
+   <li><span class="check"></span><span>Semester calendar prepared using the prescribed template.</span></li>
+   <li><span class="check"></span><span>Calendar methodology and examples reviewed.</span></li>
+   <li><span class="check"></span><span>Required dates and activities entered in the planning sheet.</span></li>
+   <li><span class="check"></span><span>Activities identified from the relevant activity references.</span></li>
+   <li><span class="check"></span><span>Outreach activities considered where relevant.</span></li>
+   <li><span class="check"></span><span>Activity instructions and naming format prepared.</span></li>
+   <li><span class="check"></span><span>Submission form created with the required naming convention and settings.</span></li>
+   <li><span class="check"></span><span>Activity-specific evaluation rubric prepared.</span></li>
+   <li><span class="check"></span><span>Syllabus and submission form submitted for approval.</span></li>
+   <li><span class="check"></span><span>Approved activity details updated in the planning sheet.</span></li>
+   <li><span class="check"></span><span>Student communication left to the designated team.</span></li>
+   <li><span class="check"></span><span>After completion, evaluation sheet updated and approved before evaluation.</span></li>
+  </ul>
+ </div>
+</section>
+
+<div class="footer"><span>COLLEGE ONBOARDING & ACTIVITY EXECUTION · STANDARD OPERATING PROCEDURE</span><span>Structured process reference</span></div>
+</main>
+</div>
+</body>
+</html>
