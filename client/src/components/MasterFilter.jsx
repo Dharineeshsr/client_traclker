@@ -39,15 +39,24 @@ export function MasterFilter({
   collegeVisits = [],
   visitDriveItems = [],
   grievanceResolutions = [],
-  navigatorTables = []
+  navigatorTables = [],
+  initialClient = ''
 }) {
-  const [selectedClient, setSelectedClient] = useState(allColleges[0] || '');
+  const [selectedClient, setSelectedClient] = useState(initialClient || allColleges[0] || '');
   const [activeSection, setActiveSection] = useState('all'); // 'all' | 'acg' | 'trainings' | 'visits' | 'links'
+  const [acgMonthFilter, setAcgMonthFilter] = useState('');
   const [copiedId, setCopiedId] = useState('');
   const [fileUrlCache, setFileUrlCache] = useState({});
   const [previewDoc, setPreviewDoc] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+
+  // Sync selectedClient when initialClient prop changes
+  useEffect(() => {
+    if (initialClient && allColleges.includes(initialClient)) {
+      setSelectedClient(initialClient);
+    }
+  }, [initialClient, allColleges]);
 
   // Keep selectedClient valid if list loads or changes
   useEffect(() => {
@@ -62,7 +71,7 @@ export function MasterFilter({
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) return JSON.parse(saved);
-    } catch (e) {}
+    } catch (e) { }
     return INITIAL_TABLES;
   }, [navigatorTables]);
 
@@ -309,7 +318,7 @@ export function MasterFilter({
               Select any client to view their complete consolidated records across the portal.
             </p>
           </div>
-          
+
           {/* Active Client Dropdown */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <label htmlFor="client-select-dropdown" style={{ fontWeight: 600, fontSize: '0.9rem', color: '#374151' }}>
@@ -471,6 +480,154 @@ export function MasterFilter({
 
           {/* 1 & 2: ACG & Training Consolidated Summary Badges (Top Banner Metrics already presented) */}
 
+          {/* Insights & Analysis Bars for Selected College */}
+          {(() => {
+            const monthlyAcgHistory = acgMonthFilter
+              ? clientData.acgHistory.filter((h) => (h.date || '').slice(0, 7) === acgMonthFilter)
+              : clientData.acgHistory;
+            const acgTotal = monthlyAcgHistory.length;
+            const actCompleted = monthlyAcgHistory.filter((h) => h.status === 'completed').length;
+            const actOngoing = monthlyAcgHistory.filter((h) => h.status === 'ongoing').length;
+            const calCompleted = monthlyAcgHistory.filter((h) => h.calendarStatus === 'completed').length;
+            const calOngoing = monthlyAcgHistory.filter((h) => h.calendarStatus === 'ongoing').length;
+            const actPct = acgTotal ? Math.round((actCompleted / acgTotal) * 100) : 0;
+            const actOngoingPct = acgTotal ? Math.round((actOngoing / acgTotal) * 100) : 0;
+            const calPct = acgTotal ? Math.round((calCompleted / acgTotal) * 100) : 0;
+            const calOngoingPct = acgTotal ? Math.round((calOngoing / acgTotal) * 100) : 0;
+
+            const trTotal = clientData.trainings.length;
+            const trOnline = (clientData.onlineTrainings || []).length;
+            const trOffline = (clientData.offlineTrainings || []).length;
+
+            const acgBars = [
+              { label: 'Activity Completed', value: actCompleted, pct: actPct, color: 'linear-gradient(180deg, #10b981, #059669)' },
+              { label: 'Activity Ongoing', value: actOngoing, pct: actOngoingPct, color: 'linear-gradient(180deg, #f59e0b, #d97706)' },
+              { label: 'Calendar Completed', value: calCompleted, pct: calPct, color: 'linear-gradient(180deg, #3b82f6, #4f46e5)' },
+              { label: 'Calendar Ongoing', value: calOngoing, pct: calOngoingPct, color: 'linear-gradient(180deg, #06b6d4, #0284c7)' }
+            ];
+
+            const inboundVisits = (clientData.ourFacultyVisits || []).length;
+            const outboundVisits = (clientData.otherFacultyVisits || []).length;
+
+            const maxTrMetric = Math.max(
+              1,
+              trOffline,
+              trOnline,
+              inboundVisits,
+              outboundVisits
+            );
+            const trBars = [
+              { label: 'Offline Training', value: trOffline, color: 'linear-gradient(180deg, #8b5cf6, #7c3aed)' },
+              { label: 'Online Training', value: trOnline, color: 'linear-gradient(180deg, #06b6d4, #0284c7)' },
+              { label: 'Inbound Visit', value: inboundVisits, color: 'linear-gradient(180deg, #10b981, #059669)' },
+              { label: 'Outbound Visit', value: outboundVisits, color: 'linear-gradient(180deg, #f97316, #ea580c)' }
+            ];
+
+            return (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                  gap: '1rem',
+                  marginBottom: '1.25rem'
+                }}
+              >
+                {/* ACG Bar Graph Card */}
+                <div className="card" style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)', borderRadius: '12px', padding: '1rem 1.2rem', border: '1px solid #e0e7ff' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#312e81' }}>
+                      ACG Insights (Monthly)
+                    </h4>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <input
+                        type="month"
+                        value={acgMonthFilter}
+                        onChange={(e) => setAcgMonthFilter(e.target.value)}
+                        style={{ fontSize: '0.74rem', padding: '2px 6px', borderRadius: '6px', border: '1px solid #c7d2fe', background: '#fff' }}
+                        title="Filter ACG Insights by month"
+                      />
+                      {acgMonthFilter && (
+                        <button
+                          type="button"
+                          onClick={() => setAcgMonthFilter('')}
+                          style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '6px', border: '1px solid #c7d2fe', background: '#fff', cursor: 'pointer' }}
+                        >
+                          All
+                        </button>
+                      )}
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4f46e5', background: '#e0e7ff', padding: '2px 8px', borderRadius: '999px' }}>
+                        {acgTotal} Logs
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '130px', paddingTop: '1rem', borderBottom: '2px solid #cbd5e1', gap: '0.75rem' }}>
+                    {acgBars.map((b) => (
+                      <div key={b.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, height: '100%', justifyContent: 'flex-end' }}>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1e293b', marginBottom: '0.25rem' }}>
+                          {b.pct}%
+                        </span>
+                        <div
+                          title={`${b.label}: ${b.value}/${acgTotal} (${b.pct}%)`}
+                          style={{
+                            width: '36px',
+                            height: `${Math.max(b.pct, 4)}%`,
+                            background: b.color,
+                            borderRadius: '6px 6px 0 0',
+                            transition: 'height 0.35s ease'
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '0.4rem', fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
+                    {acgBars.map((b) => (
+                      <span key={b.label} style={{ flex: 1, textAlign: 'center' }}>{b.label}</span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Trainings & Activity Bar Graph Card */}
+                <div className="card" style={{ background: 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)', borderRadius: '12px', padding: '1rem 1.2rem', border: '1px solid #e9d5ff' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                    <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#581c87' }}>
+                      Trainings &amp; Activity
+                    </h4>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7c3aed', background: '#ede9fe', padding: '2px 8px', borderRadius: '999px' }}>
+                      {trTotal} Sessions
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '130px', paddingTop: '1rem', borderBottom: '2px solid #d8b4fe', gap: '0.5rem' }}>
+                    {trBars.map((b) => {
+                      const hPct = Math.round((b.value / maxTrMetric) * 100);
+                      return (
+                        <div key={b.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, height: '100%', justifyContent: 'flex-end' }}>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#3b0764', marginBottom: '0.25rem' }}>
+                            {b.value}
+                          </span>
+                          <div
+                            title={`${b.label}: ${b.value}`}
+                            style={{
+                              width: '28px',
+                              height: `${Math.max(hPct, 4)}%`,
+                              background: b.color,
+                              borderRadius: '6px 6px 0 0',
+                              transition: 'height 0.35s ease'
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '0.4rem', fontSize: '0.72rem', fontWeight: 700, color: '#581c87' }}>
+                    {trBars.map((b) => (
+                      <span key={b.label} style={{ flex: 1, textAlign: 'center' }}>{b.label}</span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Clean Section Tabs for Master Filter */}
           <div
             style={{
@@ -481,7 +638,8 @@ export function MasterFilter({
               padding: '0.5rem 0.75rem',
               borderRadius: '12px',
               border: '1px solid #e2e8f0',
-              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+              marginBottom: '1.25rem'
             }}
           >
             {[
@@ -505,566 +663,509 @@ export function MasterFilter({
 
           {/* Side Menu 3: ACG Details (Daily ACG Tracking History & Reported Grievances) */}
           {(activeSection === 'all' || activeSection === 'acg') && (
-          <>
-          <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-            <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                  <CalendarCheck size={19} style={{ color: 'var(--primary)' }} />
-                  ACG Details — Daily Tracking History ({clientData.acgHistory.length})
-                </h3>
-                <p className="muted small-text">Chronological history of 1st, 2nd, 3rd year activities, calendar &amp; status updates.</p>
-              </div>
-              <span className="count-pill">{clientData.acgHistory.length} Submissions</span>
-            </div>
+            <>
+              <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+                <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                  <div>
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                      <CalendarCheck size={19} style={{ color: 'var(--primary)' }} />
+                      ACG Details — Daily Tracking History ({clientData.acgHistory.length})
+                    </h3>
+                    <p className="muted small-text">Chronological history of 1st, 2nd, 3rd year activities, calendar &amp; status updates.</p>
+                  </div>
+                  <span className="count-pill">{clientData.acgHistory.length} Submissions</span>
+                </div>
 
-            {clientData.acgHistory.length === 0 ? (
-              <p className="muted small-text">No daily submissions recorded for this client yet.</p>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table" style={{ fontSize: '0.86rem' }}>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Submitted By</th>
-                      <th>1st Year Activity</th>
-                      <th>2nd Year Activity</th>
-                      <th>3rd Year Activity</th>
-                      <th>4th Year Activity</th>
-                      <th>Calendar</th>
-                      <th>Grievance</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {clientData.acgHistory.map((item, idx) => {
-                      const y = item.activityYears || {};
-                      const renderYear = (obj) => {
-                        if (!obj || !obj.status) return <span className="muted">—</span>;
-                        let badgeClass = 'badge-neutral';
-                        let label = 'Not Initiated';
-                        if (obj.status === 'completed') {
-                          badgeClass = 'badge-success';
-                          label = 'Completed';
-                        } else if (obj.status === 'ongoing') {
-                          badgeClass = 'badge-warning';
-                          label = 'Ongoing';
-                        } else if (obj.status === 'not_completed') {
-                          badgeClass = 'badge-danger';
-                          label = 'Not Completed';
-                        }
+                {clientData.acgHistory.length === 0 ? (
+                  <p className="muted small-text">No daily submissions recorded for this client yet.</p>
+                ) : (
+                  <div className="table-wrap">
+                    <table className="data-table" style={{ fontSize: '0.86rem' }}>
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Submitted By</th>
+                          <th>1st Year Activity</th>
+                          <th>2nd Year Activity</th>
+                          <th>3rd Year Activity</th>
+                          <th>4th Year Activity</th>
+                          <th>Calendar</th>
+                          <th>Grievance</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {clientData.acgHistory.map((item, idx) => {
+                          const y = item.activityYears || {};
+                          const renderYear = (obj) => {
+                            if (!obj || !obj.status) return <span className="muted">—</span>;
+                            let badgeClass = 'badge-neutral';
+                            let label = 'Not Initiated';
+                            if (obj.status === 'completed') {
+                              badgeClass = 'badge-success';
+                              label = 'Completed';
+                            } else if (obj.status === 'ongoing') {
+                              badgeClass = 'badge-warning';
+                              label = 'Ongoing';
+                            } else if (obj.status === 'not_completed') {
+                              badgeClass = 'badge-danger';
+                              label = 'Not Completed';
+                            }
 
-                        return (
-                          <div>
-                            <span className={`badge ${badgeClass}`}>
-                              {label}
-                            </span>
-                            {obj.remarks && (
-                              <div className="muted small-text" style={{ marginTop: '0.2rem' }}>
-                                {obj.remarks}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      };
-
-                      return (
-                        <tr key={idx}>
-                          <td style={{ whiteSpace: 'nowrap' }}><strong>{item.date}</strong></td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{item.facultyName}</td>
-                          <td style={{ minWidth: '120px' }}>{renderYear(y.y1)}</td>
-                          <td style={{ minWidth: '120px' }}>{renderYear(y.y2)}</td>
-                          <td style={{ minWidth: '120px' }}>{renderYear(y.y3)}</td>
-                          <td style={{ minWidth: '120px' }}>{renderYear(y.y4)}</td>
-                          <td style={{ minWidth: '125px' }}>
-                            {item.calendarStatus ? (
+                            return (
                               <div>
-                                <span className={`badge ${
-                                  item.calendarStatus === 'completed'
-                                    ? 'badge-success'
-                                    : item.calendarStatus === 'ongoing'
-                                    ? 'badge-warning'
-                                    : item.calendarStatus === 'not_completed'
-                                    ? 'badge-danger'
-                                    : 'badge-neutral'
-                                }`}>
-                                  {item.calendarStatus === 'completed'
-                                    ? 'Completed'
-                                    : item.calendarStatus === 'ongoing'
-                                    ? 'Ongoing'
-                                    : item.calendarStatus === 'not_completed'
-                                    ? 'Not Completed'
-                                    : 'Not Initiated'}
+                                <span className={`badge ${badgeClass}`}>
+                                  {label}
                                 </span>
-                                {item.calendarRemarks && (
+                                {obj.remarks && (
                                   <div className="muted small-text" style={{ marginTop: '0.2rem' }}>
-                                    {item.calendarRemarks}
+                                    {obj.remarks}
                                   </div>
                                 )}
                               </div>
-                            ) : (
-                              <span className="muted">—</span>
-                            )}
-                          </td>
-                          <td>
-                            {item.grievance ? (
-                              <div>
-                                <span className="badge badge-danger">Yes</span>
-                                <div className="muted small-text" style={{ marginTop: '0.2rem' }}>
-                                  {item.grievance}
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="badge badge-success">No</span>
-                            )}
-                          </td>
+                            );
+                          };
+
+                          return (
+                            <tr key={idx}>
+                              <td style={{ whiteSpace: 'nowrap' }}><strong>{item.date}</strong></td>
+                              <td style={{ whiteSpace: 'nowrap' }}>{item.facultyName}</td>
+                              <td style={{ minWidth: '120px' }}>{renderYear(y.y1)}</td>
+                              <td style={{ minWidth: '120px' }}>{renderYear(y.y2)}</td>
+                              <td style={{ minWidth: '120px' }}>{renderYear(y.y3)}</td>
+                              <td style={{ minWidth: '120px' }}>{renderYear(y.y4)}</td>
+                              <td style={{ minWidth: '125px' }}>
+                                {item.calendarStatus ? (
+                                  <div>
+                                    <span className={`badge ${item.calendarStatus === 'completed'
+                                        ? 'badge-success'
+                                        : item.calendarStatus === 'ongoing'
+                                          ? 'badge-warning'
+                                          : item.calendarStatus === 'not_completed'
+                                            ? 'badge-danger'
+                                            : 'badge-neutral'
+                                      }`}>
+                                      {item.calendarStatus === 'completed'
+                                        ? 'Completed'
+                                        : item.calendarStatus === 'ongoing'
+                                          ? 'Ongoing'
+                                          : item.calendarStatus === 'not_completed'
+                                            ? 'Not Completed'
+                                            : 'Not Initiated'}
+                                    </span>
+                                    {item.calendarRemarks && (
+                                      <div className="muted small-text" style={{ marginTop: '0.2rem' }}>
+                                        {item.calendarRemarks}
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="muted">—</span>
+                                )}
+                              </td>
+                              <td>
+                                {item.grievance ? (
+                                  <div>
+                                    <span className="badge badge-danger">Yes</span>
+                                    <div className="muted small-text" style={{ marginTop: '0.2rem' }}>
+                                      {item.grievance}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="badge badge-success">No</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* ACG Details Grievances */}
+              <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+                <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                  <div>
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                      <AlertTriangle size={19} style={{ color: '#eab308' }} />
+                      ACG Grievances &amp; Resolutions ({clientData.grievances.length})
+                    </h3>
+                    <p className="muted small-text">Reported client grievances and their operational resolution status.</p>
+                  </div>
+                  <span className="count-pill">{clientData.grievances.length} Grievances</span>
+                </div>
+
+                {clientData.grievances.length === 0 ? (
+                  <p className="muted small-text">No grievances recorded for this client.</p>
+                ) : (
+                  <div className="table-wrap">
+                    <table className="data-table" style={{ fontSize: '0.88rem' }}>
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Reported By</th>
+                          <th>Grievance Issue</th>
+                          <th>Resolution Status</th>
+                          <th>Admin Remarks</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {clientData.grievances.map((g, idx) => (
+                          <tr key={idx}>
+                            <td style={{ whiteSpace: 'nowrap' }}><strong>{g.date}</strong></td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{g.facultyName}</td>
+                            <td style={{ color: '#dc2626', fontWeight: 500, minWidth: '200px' }}>{g.grievance}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              {g.status === 'solved' ? (
+                                <span className="badge badge-success">✓ Solved</span>
+                              ) : g.status === 'skipped' ? (
+                                <span className="badge badge-neutral">— Skipped</span>
+                              ) : (
+                                <span className="badge badge-danger">✗ Not Solved</span>
+                              )}
+                            </td>
+                            <td style={{ minWidth: '180px' }}>{g.remarks || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-
-          {/* ACG Details Grievances */}
-          <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-            <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                  <AlertTriangle size={19} style={{ color: '#eab308' }} />
-                  ACG Grievances &amp; Resolutions ({clientData.grievances.length})
-                </h3>
-                <p className="muted small-text">Reported client grievances and their operational resolution status.</p>
-              </div>
-              <span className="count-pill">{clientData.grievances.length} Grievances</span>
-            </div>
-
-            {clientData.grievances.length === 0 ? (
-              <p className="muted small-text">No grievances recorded for this client.</p>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table" style={{ fontSize: '0.88rem' }}>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Reported By</th>
-                      <th>Grievance Issue</th>
-                      <th>Resolution Status</th>
-                      <th>Admin Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {clientData.grievances.map((g, idx) => (
-                      <tr key={idx}>
-                        <td style={{ whiteSpace: 'nowrap' }}><strong>{g.date}</strong></td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{g.facultyName}</td>
-                        <td style={{ color: '#dc2626', fontWeight: 500, minWidth: '200px' }}>{g.grievance}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          {g.status === 'solved' ? (
-                            <span className="badge badge-success">✓ Solved</span>
-                          ) : g.status === 'skipped' ? (
-                            <span className="badge badge-neutral">— Skipped</span>
-                          ) : (
-                            <span className="badge badge-danger">✗ Not Solved</span>
-                          )}
-                        </td>
-                        <td style={{ minWidth: '180px' }}>{g.remarks || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-          </>
+            </>
           )}
 
           {/* Side Menu 4: Training Details (Online & Offline) */}
           {(activeSection === 'all' || activeSection === 'trainings') && (
-          <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-            <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                  <GraduationCap size={19} style={{ color: 'var(--primary)' }} />
-                  Training Details ({clientData.trainings.length})
-                </h3>
-                <p className="muted small-text">
-                  Online ({clientData.onlineTrainings.length}) &amp; Offline ({clientData.offlineTrainings.length}) training sessions conducted for {selectedClient}.
-                </p>
+            <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+              <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                <div>
+                  <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                    <GraduationCap size={19} style={{ color: 'var(--primary)' }} />
+                    Training Details ({clientData.trainings.length})
+                  </h3>
+                  <p className="muted small-text">
+                    Online ({clientData.onlineTrainings.length}) &amp; Offline ({clientData.offlineTrainings.length}) training sessions conducted for {selectedClient}.
+                  </p>
+                </div>
+                <span className="badge badge-info">{clientData.totalStudentsTrained} Students Trained</span>
               </div>
-              <span className="badge badge-info">{clientData.totalStudentsTrained} Students Trained</span>
-            </div>
 
-            {clientData.trainings.length === 0 ? (
-              <p className="muted small-text">No training programs recorded for this client yet.</p>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table" style={{ fontSize: '0.88rem' }}>
-                  <thead>
-                    <tr>
-                      <th>Type</th>
-                      <th>Dates</th>
-                      <th>Duration</th>
-                      <th>Time</th>
-                      <th>Year</th>
-                      <th>Training / Topic</th>
-                      <th>Strength</th>
-                      <th>Trainer</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {clientData.trainings.map((t) => (
-                      <tr key={t.id}>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <span className={`badge ${t.trainingType === 'offline' ? 'badge-primary' : 'badge-info'}`}>
-                            {t.trainingType === 'offline' ? 'Offline' : 'Online'}
-                          </span>
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <strong>{t.startDate || (t.trainingType === 'online' ? t.duration : '—')}</strong> {t.endDate && t.endDate !== t.startDate ? `to ${t.endDate}` : ''}
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{t.duration || '—'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{t.time || '—'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{t.year || '—'}</td>
-                        <td style={{ fontWeight: 600, minWidth: '180px' }}>{t.training || '—'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{t.strength || '0'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{t.trainer || '—'}</td>
+              {clientData.trainings.length === 0 ? (
+                <p className="muted small-text">No training programs recorded for this client yet.</p>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table" style={{ fontSize: '0.88rem' }}>
+                    <thead>
+                      <tr>
+                        <th>Type</th>
+                        <th>Dates</th>
+                        <th>Duration</th>
+                        <th>Time</th>
+                        <th>Year</th>
+                        <th>Training / Topic</th>
+                        <th>Strength</th>
+                        <th>Trainer</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                    </thead>
+                    <tbody>
+                      {clientData.trainings.map((t) => (
+                        <tr key={t.id}>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <span className={`badge ${t.trainingType === 'offline' ? 'badge-primary' : 'badge-info'}`}>
+                              {t.trainingType === 'offline' ? 'Offline' : 'Online'}
+                            </span>
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <strong>{t.startDate || (t.trainingType === 'online' ? t.duration : '—')}</strong> {t.endDate && t.endDate !== t.startDate ? `to ${t.endDate}` : ''}
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.duration || '—'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.time || '—'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.year || '—'}</td>
+                          <td style={{ fontWeight: 600, minWidth: '180px' }}>{t.training || '—'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.strength || '0'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.trainer || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           )}
 
           {/* Side Menu 5: College Visits */}
           {(activeSection === 'all' || activeSection === 'visits') && (
-          <>
-          <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-            <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                  <MapPin size={19} style={{ color: 'var(--primary)' }} />
-                  College Visits ({clientData.visits.length})
-                </h3>
-                <p className="muted small-text">
-                  Our Faculty ({clientData.ourFacultyVisits.length}) &amp; Other Faculty ({clientData.otherFacultyVisits.length}) visits to {selectedClient}.
-                </p>
-              </div>
-              <span className="count-pill">{clientData.visits.length} Total Visits</span>
-            </div>
+            <>
+              <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+                <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                  <div>
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                      <MapPin size={19} style={{ color: 'var(--primary)' }} />
+                      College Visits ({clientData.visits.length})
+                    </h3>
+                    <p className="muted small-text">
+                      Our Faculty ({clientData.ourFacultyVisits.length}) &amp; Other Faculty ({clientData.otherFacultyVisits.length}) visits to {selectedClient}.
+                    </p>
+                  </div>
+                  <span className="count-pill">{clientData.visits.length} Total Visits</span>
+                </div>
 
-            {clientData.visits.length === 0 ? (
-              <p className="muted small-text">No college visits recorded for this client yet.</p>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table" style={{ fontSize: '0.88rem' }}>
-                  <thead>
-                    <tr>
-                      <th>Category</th>
-                      <th>Dates</th>
-                      <th>Duration</th>
-                      <th>Purpose</th>
-                      <th>Strength</th>
-                      <th>Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {clientData.visits.map((v) => (
-                      <tr key={v.id}>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <span className={`badge ${v.visitType === 'other_faculty' ? 'badge-warning' : 'badge-success'}`}>
-                            {v.visitType === 'other_faculty' ? 'Other Faculty' : 'Our Faculty'}
-                          </span>
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <strong>{v.startDate}</strong> {v.endDate && v.endDate !== v.startDate ? `to ${v.endDate}` : ''}
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{v.duration || '—'}</td>
-                        <td style={{ fontWeight: 600, minWidth: '160px' }}>{v.training || '—'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{v.strength || '—'}</td>
-                        <td style={{ minWidth: '200px' }}>{v.details || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                {clientData.visits.length === 0 ? (
+                  <p className="muted small-text">No college visits recorded for this client yet.</p>
+                ) : (
+                  <div className="table-wrap">
+                    <table className="data-table" style={{ fontSize: '0.88rem' }}>
+                      <thead>
+                        <tr>
+                          <th>Category</th>
+                          <th>Dates</th>
+                          <th>Duration</th>
+                          <th>Purpose</th>
+                          <th>Strength</th>
+                          <th>Details</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {clientData.visits.map((v) => (
+                          <tr key={v.id}>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              <span className={`badge ${v.visitType === 'other_faculty' ? 'badge-warning' : 'badge-success'}`}>
+                                {v.visitType === 'other_faculty' ? 'Other Faculty' : 'Our Faculty'}
+                              </span>
+                            </td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              <strong>{v.startDate}</strong> {v.endDate && v.endDate !== v.startDate ? `to ${v.endDate}` : ''}
+                            </td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{v.duration || '—'}</td>
+                            <td style={{ fontWeight: 600, minWidth: '160px' }}>{v.training || '—'}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{v.strength || '—'}</td>
+                            <td style={{ minWidth: '200px' }}>{v.details || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* Side Menu 5B: College Visit Folder Documents */}
-          <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-            <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                  <Folder size={19} style={{ color: 'var(--primary)' }} />
-                  College Visit Documents — {selectedClient} Folder ({clientData.collegeDocuments.length})
-                </h3>
-                <p className="muted small-text">
-                  Uploaded documents stored inside the <strong>{selectedClient}</strong> college folder and visit attachments.
-                </p>
-              </div>
-              <span className="count-pill">{clientData.collegeDocuments.length} Document(s)</span>
-            </div>
+              {/* Side Menu 5B: College Visit Folder Documents */}
+              <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+                <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                  <div>
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                      <Folder size={19} style={{ color: 'var(--primary)' }} />
+                      College Visit Documents — {selectedClient} Folder ({clientData.collegeDocuments.length})
+                    </h3>
+                    <p className="muted small-text">
+                      Uploaded documents stored inside the <strong>{selectedClient}</strong> college folder and visit attachments.
+                    </p>
+                  </div>
+                  <span className="count-pill">{clientData.collegeDocuments.length} Document(s)</span>
+                </div>
 
-            {clientData.collegeDocuments.length === 0 ? (
-              <div style={{ padding: '1.35rem', textAlign: 'center', background: '#f9fafb', borderRadius: '8px' }}>
-                <p className="muted small-text" style={{ margin: 0 }}>
-                  No documents uploaded in the <strong>{selectedClient}</strong> folder yet.
-                </p>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                {clientData.collegeDocuments.map((doc) => {
-                  const { Icon, color, bg } = getDocVisual(doc);
-                  return (
-                    <div
-                      key={doc.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '0.75rem',
-                        padding: '0.7rem 0.95rem',
-                        borderRadius: '10px',
-                        border: '1px solid #e5e7eb',
-                        background: '#fafafa',
-                        flexWrap: 'wrap'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flex: '1 1 240px', minWidth: 0 }}>
-                        <span
+                {clientData.collegeDocuments.length === 0 ? (
+                  <div style={{ padding: '1.35rem', textAlign: 'center', background: '#f9fafb', borderRadius: '8px' }}>
+                    <p className="muted small-text" style={{ margin: 0 }}>
+                      No documents uploaded in the <strong>{selectedClient}</strong> folder yet.
+                    </p>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                    {clientData.collegeDocuments.map((doc) => {
+                      const { Icon, color, bg } = getDocVisual(doc);
+                      return (
+                        <div
+                          key={doc.id}
                           style={{
-                            width: '34px',
-                            height: '34px',
-                            borderRadius: '8px',
-                            background: bg,
-                            color,
-                            display: 'inline-flex',
+                            display: 'flex',
                             alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                            padding: '0.7rem 0.95rem',
+                            borderRadius: '10px',
+                            border: '1px solid #e5e7eb',
+                            background: '#fafafa',
+                            flexWrap: 'wrap'
                           }}
                         >
-                          <Icon size={17} />
-                        </span>
-                        <div style={{ overflow: 'hidden' }}>
-                          <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {doc.name}
-                          </div>
-                          <div style={{ fontSize: '0.75rem', color: '#6b7280', display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '2px' }}>
-                            <span style={{ color: 'var(--primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                              <Paperclip size={11} />
-                              {doc.folderLabel}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flex: '1 1 240px', minWidth: 0 }}>
+                            <span
+                              style={{
+                                width: '34px',
+                                height: '34px',
+                                borderRadius: '8px',
+                                background: bg,
+                                color,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0
+                              }}
+                            >
+                              <Icon size={17} />
                             </span>
-                            {doc.hint && <span>&bull; {doc.hint}</span>}
-                            {doc.fileSize && <span>&bull; {doc.fileSize}</span>}
+                            <div style={{ overflow: 'hidden' }}>
+                              <div style={{ fontWeight: 600, fontSize: '0.9rem', color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {doc.name}
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: '#6b7280', display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '2px' }}>
+                                <span style={{ color: 'var(--primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                                  <Paperclip size={11} />
+                                  {doc.folderLabel}
+                                </span>
+                                {doc.hint && <span>&bull; {doc.hint}</span>}
+                                {doc.fileSize && <span>&bull; {doc.fileSize}</span>}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-xs"
+                              onClick={() => handleViewDoc(doc)}
+                              style={{ border: '1px solid #e2e8f0', background: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                            >
+                              <Eye size={13} />
+                              <span>View</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-xs"
+                              onClick={() => handleDownloadDoc(doc)}
+                              style={{ border: '1px solid #e2e8f0', background: '#ffffff', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                            >
+                              <Download size={13} />
+                              <span>Download</span>
+                            </button>
                           </div>
                         </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs"
-                          onClick={() => handleViewDoc(doc)}
-                          style={{ border: '1px solid #e2e8f0', background: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
-                        >
-                          <Eye size={13} />
-                          <span>View</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-xs"
-                          onClick={() => handleDownloadDoc(doc)}
-                          style={{ border: '1px solid #e2e8f0', background: '#ffffff', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
-                        >
-                          <Download size={13} />
-                          <span>Download</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          </>
+            </>
           )}
 
           {/* Side Menu 6: Easy Navigator (Links Related to this Particular Client) */}
           {(activeSection === 'all' || activeSection === 'links') && (
-          <>
-          <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-            <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                  <Compass size={19} style={{ color: 'var(--primary)' }} />
-                  Easy Navigator Links ({clientData.navigatorLinks.length})
-                </h3>
-                <p className="muted small-text">
-                  Planning sheets, calendars, reward portals &amp; student namelists configured specifically for {selectedClient}.
-                </p>
-              </div>
-              <span className="count-pill">{clientData.navigatorLinks.length} Active Links</span>
-            </div>
+            <>
+              <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+                <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                  <div>
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                      <Compass size={19} style={{ color: 'var(--primary)' }} />
+                      Easy Navigator Links ({clientData.navigatorLinks.length})
+                    </h3>
+                    <p className="muted small-text">
+                      Planning sheets, calendars, reward portals &amp; student namelists configured specifically for {selectedClient}.
+                    </p>
+                  </div>
+                  <span className="count-pill">{clientData.navigatorLinks.length} Active Links</span>
+                </div>
 
-            {clientData.navigatorLinks.length === 0 ? (
-              <div style={{ padding: '1.5rem', textAlign: 'center', background: '#f9fafb', borderRadius: '8px' }}>
-                <p className="muted small-text" style={{ margin: 0 }}>
-                  No Easy Navigator links currently mapped for <strong>{selectedClient}</strong>.
-                </p>
-                <p className="muted small-text" style={{ margin: '0.3rem 0 0', fontSize: '0.8rem' }}>
-                  Links added under the Easy Navigator panel with college name "{selectedClient}" will automatically appear here.
-                </p>
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '0.85rem' }}>
-                {clientData.navigatorLinks.map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      border: '1px solid #e5e7eb',
-                      borderRadius: '10px',
-                      padding: '0.9rem 1.1rem',
-                      background: '#fafafa',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.8rem',
-                      transition: 'border-color 0.15s, box-shadow 0.15s'
-                    }}
-                  >
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#1f2937' }}>
-                        {item.tableTitle}
-                      </div>
-                      <a
-                        href={item.link}
-                        target="_blank"
-                        rel="noreferrer"
+                {clientData.navigatorLinks.length === 0 ? (
+                  <div style={{ padding: '1.5rem', textAlign: 'center', background: '#f9fafb', borderRadius: '8px' }}>
+                    <p className="muted small-text" style={{ margin: 0 }}>
+                      No Easy Navigator links currently mapped for <strong>{selectedClient}</strong>.
+                    </p>
+                    <p className="muted small-text" style={{ margin: '0.3rem 0 0', fontSize: '0.8rem' }}>
+                      Links added under the Easy Navigator panel with college name "{selectedClient}" will automatically appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '0.85rem' }}>
+                    {clientData.navigatorLinks.map((item) => (
+                      <div
+                        key={item.id}
                         style={{
-                          fontSize: '0.8rem',
-                          color: 'var(--primary)',
-                          textDecoration: 'none',
-                          wordBreak: 'break-all',
-                          display: 'inline-flex',
+                          border: '1px solid #e5e7eb',
+                          borderRadius: '10px',
+                          padding: '0.9rem 1.1rem',
+                          background: '#fafafa',
+                          display: 'flex',
+                          justifyContent: 'space-between',
                           alignItems: 'center',
-                          gap: '0.35rem',
-                          marginTop: '0.25rem'
+                          gap: '0.8rem',
+                          transition: 'border-color 0.15s, box-shadow 0.15s'
                         }}
                       >
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '240px' }}>
-                          {item.link}
-                        </span>
-                        <ExternalLink size={12} />
-                      </a>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => handleCopy(item.link, item.id)}
-                      title="Copy link"
-                      style={{ padding: '0.35rem 0.6rem' }}
-                    >
-                      {copiedId === item.id ? <Check size={14} style={{ color: '#10b981' }} /> : <Copy size={14} />}
-                    </button>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#1f2937' }}>
+                            {item.tableTitle}
+                          </div>
+                          <a
+                            href={item.link}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              fontSize: '0.8rem',
+                              color: 'var(--primary)',
+                              textDecoration: 'none',
+                              wordBreak: 'break-all',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              marginTop: '0.25rem'
+                            }}
+                          >
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '240px' }}>
+                              {item.link}
+                            </span>
+                            <ExternalLink size={12} />
+                          </a>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => handleCopy(item.link, item.id)}
+                          title="Copy link"
+                          style={{ padding: '0.35rem 0.6rem' }}
+                        >
+                          {copiedId === item.id ? <Check size={14} style={{ color: '#10b981' }} /> : <Copy size={14} />}
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
-            )}
-          </div>
 
-          {/* Side Menu 7: Manage Clients Information */}
-          <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-            <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                  <Building2 size={19} style={{ color: 'var(--primary)' }} />
-                  Client Details
-                </h3>
-                <p className="muted small-text">Client registration &amp; institutional records.</p>
-              </div>
-              <span className="badge badge-success">Registered Client</span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-              <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Client Name</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{selectedClient}</div>
-              </div>
-              <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Associated Co-ordinators</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.assignedFaculties.length} Member(s)</div>
-              </div>
-              <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Total Training Batches</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.trainings.length} Programs</div>
-              </div>
-              <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Checklist Log Count</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.acgHistory.length} Days</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Side Menu 8: Manage Co-ordinators (Assigned Co-ordinators) */}
-          <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-            <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-              <div>
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                  <Users size={19} style={{ color: 'var(--primary)' }} />
-                  Manage Co-ordinators — Assigned Co-ordinator Members ({clientData.assignedFaculties.length})
-                </h3>
-                <p className="muted small-text">Staff members with active operational access and responsibility for {selectedClient}.</p>
-              </div>
-              <span className="count-pill">{clientData.assignedFaculties.length} Co-ordinators</span>
-            </div>
-
-            {clientData.assignedFaculties.length === 0 ? (
-              <p className="muted small-text">No co-ordinators directly assigned to this client.</p>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.8rem' }}>
-                {clientData.assignedFaculties.map((fac) => (
-                  <div
-                    key={fac.id}
-                    style={{
-                      border: '1px solid #e5e7eb',
-                      borderRadius: '8px',
-                      padding: '0.8rem 1rem',
-                      background: '#f8fafc',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.75rem'
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '50%',
-                        background: 'var(--primary-soft)',
-                        color: 'var(--primary)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 700,
-                        fontSize: '0.95rem'
-                      }}
-                    >
-                      {fac.name ? fac.name.charAt(0).toUpperCase() : 'C'}
-                    </div>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#111827' }}>{fac.name}</div>
-                      <div className="muted small-text">{fac.department || 'Co-ordinator'} · @{fac.username}</div>
-                    </div>
+              {/* Side Menu 7: Manage Clients Information */}
+              <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+                <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                  <div>
+                    <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                      <Building2 size={19} style={{ color: 'var(--primary)' }} />
+                      Client Details
+                    </h3>
+                    <p className="muted small-text">Client registration &amp; institutional records.</p>
                   </div>
-                ))}
+                  <span className="badge badge-success">Registered Client</span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+                  <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Client Name</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{selectedClient}</div>
+                  </div>
+                  <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Associated Co-ordinators</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.assignedFaculties.length} Member(s)</div>
+                  </div>
+                  <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Total Training Batches</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.trainings.length} Programs</div>
+                  </div>
+                  <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Checklist Log Count</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.acgHistory.length} Days</div>
+                  </div>
+                </div>
               </div>
-            )}
-          </div>
-          </>
+            </>
           )}
         </div>
       )}

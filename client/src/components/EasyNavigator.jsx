@@ -104,7 +104,15 @@ export function EasyNavigator({
   onSaveTables = null,
   masterFilterProps = null
 }) {
-  const [activeSubTab, setActiveSubTab] = useState('links');
+  const [activeSubTab, setActiveSubTab] = useState(
+    masterFilterProps?.initialClient ? 'master-filter' : 'links'
+  );
+
+  useEffect(() => {
+    if (masterFilterProps?.initialClient) {
+      setActiveSubTab('master-filter');
+    }
+  }, [masterFilterProps?.initialClient]);
   const [tables, setTables] = useState(() => {
     if (Array.isArray(navigatorTables) && navigatorTables.length > 0) {
       return navigatorTables;

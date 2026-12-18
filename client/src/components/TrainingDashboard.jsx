@@ -420,15 +420,13 @@ export function TrainingDashboard({ trainingDetails = [], allColleges = [], stud
       ========================================================================= */}
       <div
         style={{
-          background: liveTodaySessions.length > 0
-            ? 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #31104b 100%)'
-            : 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-          color: '#ffffff',
+          background: '#ffffff',
+          color: '#0f172a',
           padding: '1.1rem 1.4rem',
           borderRadius: '12px',
           marginBottom: '1.25rem',
-          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.25)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
+          boxShadow: '0 4px 16px rgba(99, 102, 241, 0.1)',
+          border: '1.5px solid #6366f1',
           position: 'relative',
           overflow: 'hidden'
         }}
@@ -453,11 +451,11 @@ export function TrainingDashboard({ trainingDetails = [], allColleges = [], stud
               <Radio size={12} className={liveTodaySessions.length > 0 ? 'pulse-icon' : ''} />
               {liveTodaySessions.length > 0 ? 'LIVE TODAY' : 'NO SESSIONS TODAY'}
             </span>
-            <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#e2e8f0' }}>
+            <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#0f172a' }}>
               {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })}
             </span>
           </div>
-          <span style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>
+          <span style={{ fontSize: '0.85rem', color: '#475569' }}>
             <strong>{liveTodaySessions.length}</strong> {liveTodaySessions.length === 1 ? 'batch' : 'batches'} active today
           </span>
         </div>
@@ -479,9 +477,8 @@ export function TrainingDashboard({ trainingDetails = [], allColleges = [], stud
               <div
                 key={t.id}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  backdropFilter: 'blur(8px)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '8px',
                   padding: '0.75rem 0.9rem',
                   display: 'flex',
@@ -490,7 +487,7 @@ export function TrainingDashboard({ trainingDetails = [], allColleges = [], stud
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#f8fafc' }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#0f172a' }}>
                     {t.training || 'Training Session'}
                   </span>
                   <span
@@ -508,20 +505,20 @@ export function TrainingDashboard({ trainingDetails = [], allColleges = [], stud
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#cbd5e1', fontSize: '0.84rem' }}>
-                  <Building size={13} style={{ color: '#93c5fd' }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#475569', fontSize: '0.84rem' }}>
+                  <Building size={13} style={{ color: '#3b82f6' }} />
                   <strong>{t.collegeName}</strong>
                   {t.year && <span>({t.year})</span>}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#fbbf24', fontSize: '0.84rem', fontWeight: 600, marginTop: '2px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#d97706', fontSize: '0.84rem', fontWeight: 600, marginTop: '2px' }}>
                   <Clock size={13} />
                   <span>{t.time || 'Timing: Full Day (9:30 AM - 4:30 PM)'}</span>
                 </div>
 
                 {t.trainer && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#cbd5e1', fontSize: '0.8rem', marginTop: '1px' }}>
-                    <UserCheck size={12} style={{ color: '#a78bfa' }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#475569', fontSize: '0.8rem', marginTop: '1px' }}>
+                    <UserCheck size={12} style={{ color: '#7c3aed' }} />
                     <span>Trainer: <strong>{t.trainer}</strong></span>
                   </div>
                 )}

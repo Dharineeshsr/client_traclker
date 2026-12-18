@@ -132,6 +132,7 @@ export default function App() {
     } catch (e) {}
     return 'dashboard';
   });
+  const [selectedClientConclusion, setSelectedClientConclusion] = useState(null);
   const [dashboardTab, setDashboardTab] = useState(() => {
     try {
       const saved = localStorage.getItem('client_tracker_session');
@@ -1738,41 +1739,6 @@ export default function App() {
                 </li>
               </ul>
             </nav>
-
-            {/* Separate Logout Button below menu */}
-            <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="btn btn-full"
-                style={{
-                  background: 'rgba(239, 68, 68, 0.08)',
-                  color: '#dc2626',
-                  border: '1px solid rgba(239, 68, 68, 0.25)',
-                  borderRadius: '10px',
-                  padding: '0.65rem 0.9rem',
-                  fontSize: '0.9rem',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
-                  transition: 'all 0.2s ease',
-                  cursor: 'pointer'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#dc2626';
-                  e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(239, 68, 68, 0.08)';
-                  e.currentTarget.style.color = '#dc2626';
-                }}
-              >
-                <LogOut size={16} />
-                <span>Log Out</span>
-              </button>
-            </div>
           </aside>
 
           {/* Admin Content Area */}
@@ -1794,6 +1760,7 @@ export default function App() {
                   dataLoaded={hasLoadedData}
                   onSaveTables={handleSaveNavigatorTables}
                   masterFilterProps={{
+                    initialClient: selectedClientConclusion,
                     allColleges,
                     users: portalData.users || [],
                     reports: portalData.reports || [],
@@ -1824,6 +1791,97 @@ export default function App() {
             {/* PANEL: COMBINED DASHBOARD (ACG & TRAINING IN TWO CARDS) */}
             {(activePanel === 'dashboard' || activePanel === 'training-dashboard') && (
               <section className="admin-panel">
+                {/* Colourful Per-Client Conclusion Cards */}
+                <div style={{ marginBottom: '1.25rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
+                      Client-Wise Conclusion Overview ({allColleges.length})
+                    </h3>
+                  </div>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                      gap: '1rem'
+                    }}
+                  >
+                    {allColleges.map((collegeName, idx) => {
+                      const gradients = [
+                        'linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%)',
+                        'linear-gradient(135deg, #059669 0%, #10b981 100%)',
+                        'linear-gradient(135deg, #7c3aed 0%, #a855f7 100%)',
+                        'linear-gradient(135deg, #ea580c 0%, #f59e0b 100%)',
+                        'linear-gradient(135deg, #db2777 0%, #f43f5e 100%)',
+                        'linear-gradient(135deg, #0284c7 0%, #06b6d4 100%)'
+                      ];
+                      const bg = gradients[idx % gradients.length];
+
+                      // Latest ACG info for this college
+                      let latestClient = null;
+                      for (const r of (portalData.reports || [])) {
+                        const found = (r.clients || []).find((c) => c.name === collegeName);
+                        if (found) {
+                          latestClient = found;
+                          break;
+                        }
+                      }
+                      const actStatus = latestClient?.status || 'not_initiated';
+                      const calStatus = latestClient?.calendarStatus || 'not_initiated';
+                      const hasGriev = latestClient?.grievanceStatus === 'yes' || Boolean((latestClient?.grievance || '').trim());
+
+                      const collegeTrainings = (portalData.trainingDetails || []).filter(
+                        (t) => t.collegeName === collegeName || t.college === collegeName
+                      ).length;
+                      const collegeStudents = (portalData.students || []).filter(
+                        (s) => s.collegeName === collegeName || s.college === collegeName
+                      ).length;
+                      const collegeVisits = (portalData.visitNotesList || []).filter(
+                        (v) => v.collegeName === collegeName || v.college === collegeName
+                      ).length;
+
+                      return (
+                        <div
+                          key={collegeName}
+                          onClick={() => {
+                            setSelectedClientConclusion(collegeName);
+                            setActivePanel('navigator');
+                          }}
+                          title="Click to open Master Filter for this college"
+                          style={{
+                            background: bg,
+                            color: '#fff',
+                            borderRadius: '14px',
+                            padding: '1rem 1.15rem',
+                            cursor: 'pointer',
+                            boxShadow: '0 8px 20px -6px rgba(15, 23, 42, 0.25)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '0.55rem'
+                          }}
+                        >
+                          <div style={{ fontSize: '1rem', fontWeight: 800, lineHeight: 1.25 }}>
+                            {collegeName}
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', marginTop: '0.2rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.22)', fontSize: '0.76rem' }}>
+                            <div>
+                              <div style={{ opacity: 0.85, fontSize: '0.68rem' }}>Trainings</div>
+                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeTrainings}</div>
+                            </div>
+                            <div>
+                              <div style={{ opacity: 0.85, fontSize: '0.68rem' }}>Students</div>
+                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeStudents}</div>
+                            </div>
+                            <div>
+                              <div style={{ opacity: 0.85, fontSize: '0.68rem' }}>Visits</div>
+                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeVisits}</div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* 2 Switcher Cards at the Top */}
                 <div className="dashboard-switcher-cards">
                   <div
@@ -2283,41 +2341,6 @@ export default function App() {
                 )}
               </ul>
             </nav>
-
-            {/* Separate Logout Button below menu for Faculty */}
-            <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="btn btn-full"
-                style={{
-                  background: 'rgba(239, 68, 68, 0.08)',
-                  color: '#dc2626',
-                  border: '1px solid rgba(239, 68, 68, 0.25)',
-                  borderRadius: '10px',
-                  padding: '0.65rem 0.9rem',
-                  fontSize: '0.9rem',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
-                  transition: 'all 0.2s ease',
-                  cursor: 'pointer'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#dc2626';
-                  e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(239, 68, 68, 0.08)';
-                  e.currentTarget.style.color = '#dc2626';
-                }}
-              >
-                <LogOut size={16} />
-                <span>Log Out</span>
-              </button>
-            </div>
           </aside>
 
           {/* Faculty Content Area */}

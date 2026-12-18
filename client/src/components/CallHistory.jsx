@@ -352,16 +352,6 @@ export function CallHistory({
               />
             </div>
 
-            <div className="field" style={{ gridColumn: 'span 2' }}>
-              <label>Outcome / Next Step</label>
-              <input
-                type="text"
-                placeholder="e.g. Confirmed for Monday, Will send list tomorrow"
-                value={form.outcome}
-                onChange={(e) => setForm({ ...form, outcome: e.target.value })}
-              />
-            </div>
-
             <div className="field" style={{ gridColumn: '1 / -1' }}>
               <label>Detailed Notes</label>
               <textarea

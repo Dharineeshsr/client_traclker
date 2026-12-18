@@ -50,6 +50,27 @@ function addDaysToDate(dateObj, days) {
   return d;
 }
 
+const DAY_START_HOUR = 6;
+const DAY_END_HOUR = 22;
+const HOUR_HEIGHT = 56;
+
+function timeToMinutes(hhmm) {
+  if (!hhmm || !String(hhmm).includes(':')) return null;
+  const [h, m] = String(hhmm).split(':').map(Number);
+  if (isNaN(h) || isNaN(m)) return null;
+  return h * 60 + m;
+}
+
+function formatTime12(hhmm) {
+  const mins = timeToMinutes(hhmm);
+  if (mins === null) return '';
+  const h24 = Math.floor(mins / 60);
+  const m = mins % 60;
+  const suffix = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
 export function Calendar({
   currentUser,
   users = [],
@@ -81,6 +102,11 @@ export function Calendar({
   }, [trainingPrograms]);
 
   const today = new Date();
+  const [viewMode, setViewMode] = useState('month');
+  const [listGroupBy, setListGroupBy] = useState('date');
+  const [selectedDate, setSelectedDate] = useState(
+    formatDateKey(today.getFullYear(), today.getMonth(), today.getDate())
+  );
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [events, setEvents] = useState([]);
@@ -101,6 +127,8 @@ export function Calendar({
     description: '',
     eventDate: formatDateKey(today.getFullYear(), today.getMonth(), today.getDate()),
     endDate: formatDateKey(today.getFullYear(), today.getMonth(), today.getDate()),
+    startTime: '',
+    endTime: '',
     includeSaturday: true,
     includeSunday: true,
     priority: 'low',
@@ -129,7 +157,15 @@ export function Calendar({
     loadEvents();
   }, []);
 
-  const handlePrevMonth = () => {
+  const handlePrev = () => {
+    if (viewMode === 'day' || viewMode === 'week') {
+      const d = parseYMD(selectedDate) || new Date(viewYear, viewMonth, 1);
+      const prev = addDaysToDate(d, viewMode === 'week' ? -7 : -1);
+      setSelectedDate(formatDateKey(prev.getFullYear(), prev.getMonth(), prev.getDate()));
+      setViewYear(prev.getFullYear());
+      setViewMonth(prev.getMonth());
+      return;
+    }
     if (viewMonth === 0) {
       setViewYear((y) => y - 1);
       setViewMonth(11);
@@ -138,7 +174,15 @@ export function Calendar({
     }
   };
 
-  const handleNextMonth = () => {
+  const handleNext = () => {
+    if (viewMode === 'day' || viewMode === 'week') {
+      const d = parseYMD(selectedDate) || new Date(viewYear, viewMonth, 1);
+      const next = addDaysToDate(d, viewMode === 'week' ? 7 : 1);
+      setSelectedDate(formatDateKey(next.getFullYear(), next.getMonth(), next.getDate()));
+      setViewYear(next.getFullYear());
+      setViewMonth(next.getMonth());
+      return;
+    }
     if (viewMonth === 11) {
       setViewYear((y) => y + 1);
       setViewMonth(0);
@@ -151,6 +195,7 @@ export function Calendar({
     const now = new Date();
     setViewYear(now.getFullYear());
     setViewMonth(now.getMonth());
+    setSelectedDate(formatDateKey(now.getFullYear(), now.getMonth(), now.getDate()));
   };
 
   // Expand events into a map of { 'YYYY-MM-DD': [event, ...] }
@@ -215,9 +260,9 @@ export function Calendar({
     return cells;
   }, [viewYear, viewMonth]);
 
-  const openCreateModal = (dateKey) => {
+  const openCreateModal = (dateKey, startTime = '', endTime = '') => {
     if (!canManage) return;
-    const defaultDate = dateKey || formatDateKey(viewYear, viewMonth, 1);
+    const defaultDate = dateKey || (viewMode === 'day' ? selectedDate : formatDateKey(viewYear, viewMonth, 1));
     setEditingEvent(null);
     setFormError('');
     setForm({
@@ -225,6 +270,8 @@ export function Calendar({
       description: '',
       eventDate: defaultDate,
       endDate: defaultDate,
+      startTime,
+      endTime,
       includeSaturday: true,
       includeSunday: true,
       priority: 'low',
@@ -257,6 +304,8 @@ export function Calendar({
       description: ev.description || '',
       eventDate: startStr,
       endDate: endStr,
+      startTime: ev.startTime || '',
+      endTime: ev.endTime || '',
       includeSaturday: ev.includeSaturday !== false,
       includeSunday: ev.includeSunday !== false,
       priority: ev.priority === 'high' ? 'high' : 'low',
@@ -284,6 +333,14 @@ export function Calendar({
       setFormError('End date cannot be earlier than start date.');
       return;
     }
+    if (form.startTime && form.endTime) {
+      const sMin = timeToMinutes(form.startTime);
+      const eMin = timeToMinutes(form.endTime);
+      if (sMin !== null && eMin !== null && eMin <= sMin) {
+        setFormError('End time must be after start time.');
+        return;
+      }
+    }
     const diffDays = startObj && endObj
       ? Math.round((endObj.getTime() - startObj.getTime()) / (1000 * 60 * 60 * 24)) + 1
       : 1;
@@ -297,6 +354,8 @@ export function Calendar({
         title: form.title.trim(),
         description: form.description.trim(),
         eventDate: form.eventDate,
+        startTime: form.startTime || '',
+        endTime: form.endTime || '',
         repeatDays,
         includeSaturday: form.includeSaturday,
         includeSunday: form.includeSunday,
@@ -364,14 +423,54 @@ export function Calendar({
 
         {/* Month Navigation & Actions */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', background: 'var(--bg-secondary)', padding: '0.25rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
+            <button
+              type="button"
+              className={`btn ${viewMode === 'month' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+              onClick={() => setViewMode('month')}
+            >
+              Month
+            </button>
+            <button
+              type="button"
+              className={`btn ${viewMode === 'week' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+              onClick={() => setViewMode('week')}
+            >
+              Week
+            </button>
+            <button
+              type="button"
+              className={`btn ${viewMode === 'day' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+              onClick={() => setViewMode('day')}
+            >
+              Day
+            </button>
+          </div>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', background: 'var(--bg-secondary)', padding: '0.25rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
-            <button type="button" className="btn btn-secondary" style={{ padding: '0.35rem 0.6rem' }} onClick={handlePrevMonth} title="Previous Month">
+            <button type="button" className="btn btn-secondary" style={{ padding: '0.35rem 0.6rem' }} onClick={handlePrev} title={viewMode === 'day' ? 'Previous Day' : viewMode === 'week' ? 'Previous Week' : 'Previous Month'}>
               <ChevronLeft size={16} />
             </button>
-            <span style={{ minWidth: '140px', textAlign: 'center', fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-              {MONTHS[viewMonth]} {viewYear}
+            <span style={{ minWidth: '150px', textAlign: 'center', fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+              {viewMode === 'day'
+                ? (() => {
+                    const d = parseYMD(selectedDate) || today;
+                    return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+                  })()
+                : viewMode === 'week'
+                ? (() => {
+                    const d = parseYMD(selectedDate) || today;
+                    const dow = d.getDay();
+                    const mon = addDaysToDate(d, dow === 0 ? -6 : 1 - dow);
+                    const sat = addDaysToDate(mon, 5);
+                    return `${mon.getDate()} ${MONTHS[mon.getMonth()].slice(0, 3)} – ${sat.getDate()} ${MONTHS[sat.getMonth()].slice(0, 3)} ${sat.getFullYear()}`;
+                  })()
+                : `${MONTHS[viewMonth]} ${viewYear}`}
             </span>
-            <button type="button" className="btn btn-secondary" style={{ padding: '0.35rem 0.6rem' }} onClick={handleNextMonth} title="Next Month">
+            <button type="button" className="btn btn-secondary" style={{ padding: '0.35rem 0.6rem' }} onClick={handleNext} title={viewMode === 'day' ? 'Next Day' : viewMode === 'week' ? 'Next Week' : 'Next Month'}>
               <ChevronRight size={16} />
             </button>
           </div>
@@ -458,6 +557,23 @@ export function Calendar({
                 <option key={t} value={t}>{t}</option>
               ))}
             </select>
+
+            {(priorityFilter !== 'all' || collegeFilter !== 'all' || courseFilter !== 'all' || trainerFilter !== 'all') && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setPriorityFilter('all');
+                  setCollegeFilter('all');
+                  setCourseFilter('all');
+                  setTrainerFilter('all');
+                }}
+                style={{ padding: '0.45rem 0.75rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
+                title="Reset all calendar filters"
+              >
+                Clear Filters
+              </button>
+            )}
           </div>
 
           {canManage && (
@@ -480,7 +596,7 @@ export function Calendar({
           <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
             Loading calendar events...
           </div>
-        ) : (
+        ) : viewMode === 'month' ? (
           <div style={{ minWidth: '720px' }}>
             {/* Weekday Headers */}
             <div style={{
@@ -614,8 +730,308 @@ export function Calendar({
               })}
             </div>
           </div>
-        )}
+        ) : null}
       </div>
+
+      {/* Day View (Table layout) */}
+      {!loading && viewMode === 'day' && (() => {
+        const dayEvents = [...(eventsByDate[selectedDate] || [])].sort((a, b) =>
+          (a.startTime || '').localeCompare(b.startTime || '')
+        );
+        const dObj = parseYMD(selectedDate);
+        const fullWeekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const formattedDate = dObj
+          ? `${dObj.getDate()} ${MONTHS[dObj.getMonth()].slice(0, 3)} ${dObj.getFullYear()}`
+          : selectedDate;
+        const weekdayName = dObj ? fullWeekdays[dObj.getDay()] : '';
+
+        return (
+          <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: '10px', background: '#ffffff' }}>
+            <table style={{ width: '100%', minWidth: '820px', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)' }}>
+                  <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>Date / Day</th>
+                  <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>Time</th>
+                  <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>College &amp; Batch</th>
+                  <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>Programme / Topic</th>
+                  <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>Trainer</th>
+                  <th style={{ textAlign: 'left', padding: '0.75rem 1rem', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)' }}>Priority</th>
+                </tr>
+              </thead>
+              <tbody>
+                {dayEvents.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ padding: '2.5rem 1rem', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+                      No sessions scheduled for {formattedDate}.
+                    </td>
+                  </tr>
+                ) : (
+                  dayEvents.map((ev) => {
+                    const pCfg = PRIORITY_CONFIG[ev.priority] || PRIORITY_CONFIG.low;
+                    return (
+                      <tr
+                        key={`${ev.id}-${ev._dayIndex || 1}`}
+                        onClick={() => openEditModal(ev)}
+                        style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
+                      >
+                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', verticalAlign: 'top' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{formattedDate}</div>
+                          {weekdayName && <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>{weekdayName}</div>}
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', verticalAlign: 'top', whiteSpace: 'nowrap' }}>
+                          {ev.startTime ? `${ev.startTime}${ev.endTime ? `–${ev.endTime}` : ''}` : 'All Day'}
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', verticalAlign: 'top' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{ev.collegeName || '—'}</div>
+                          {(ev.batch || ev.category) && (
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+                              {ev.batch || ev.category}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', verticalAlign: 'top' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{ev.courseName || ev.title}</div>
+                          {ev.courseName && ev.title && (
+                            <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>{ev.title}</div>
+                          )}
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-secondary)', verticalAlign: 'top' }}>
+                          {ev.trainerName || '—'}
+                        </td>
+                        <td style={{ padding: '0.85rem 1rem', verticalAlign: 'top' }}>
+                          <span style={{
+                            display: 'inline-block',
+                            padding: '0.22rem 0.65rem',
+                            borderRadius: '999px',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            background: pCfg.bg,
+                            color: pCfg.color
+                          }}>
+                            {pCfg.label}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
+
+      {/* Weekly Timetable View (days as rows, time slots as columns) */}
+      {!loading && viewMode === 'week' && (() => {
+        const anchor = parseYMD(selectedDate) || today;
+        const dow = anchor.getDay();
+        const monday = addDaysToDate(anchor, dow === 0 ? -6 : 1 - dow);
+        const days = Array.from({ length: 6 }, (_, i) => {
+          const d = addDaysToDate(monday, i);
+          return {
+            dateObj: d,
+            key: formatDateKey(d.getFullYear(), d.getMonth(), d.getDate()),
+            label: WEEKDAYS[d.getDay()],
+            dateStr: `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`
+          };
+        });
+        const slots = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'];
+
+        return (
+          <div style={{ background: '#ffffff', border: '1px solid var(--border)', borderRadius: '12px', overflow: 'hidden' }}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', minWidth: '1000px', borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed' }}>
+                <thead>
+                  <tr>
+                    <th style={{ position: 'sticky', left: 0, zIndex: 2, width: '140px', textAlign: 'left', padding: '0.75rem', background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)', borderRight: '1px solid var(--border)', fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
+                      Day / Time
+                    </th>
+                    {slots.map((slot, idx) => {
+                      const next = slots[idx + 1] || '17:00';
+                      return (
+                        <th key={slot} style={{ padding: '0.75rem 0.4rem', background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)', borderRight: '1px solid var(--border)', fontSize: '0.72rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                          {formatTime12(slot)}–{formatTime12(next)}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {days.map((day) => {
+                    const dayEvs = eventsByDate[day.key] || [];
+                    return (
+                      <tr key={day.key}>
+                        <td style={{ position: 'sticky', left: 0, zIndex: 1, background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)', borderRight: '1px solid var(--border)', padding: '0.65rem 0.75rem', verticalAlign: 'top', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                          <div>{day.label}</div>
+                          <div style={{ fontSize: '0.72rem', fontWeight: 400, color: 'var(--text-secondary)' }}>{day.dateStr}</div>
+                        </td>
+                        {slots.map((slot, idx) => {
+                          const next = slots[idx + 1] || '17:00';
+                          const matches = dayEvs.filter((ev) => {
+                            const s = ev.startTime || '09:00';
+                            const e = ev.endTime || '17:00';
+                            return s < next && e > slot;
+                          });
+                          return (
+                            <td key={slot} style={{ borderBottom: '1px solid var(--border)', borderRight: '1px solid var(--border)', padding: '0.4rem', verticalAlign: 'top', minHeight: '96px', height: '96px' }}>
+                              {matches.length === 0 ? (
+                                <div style={{ color: 'var(--text-muted, #cbd5e1)', textAlign: 'center', paddingTop: '1.5rem', fontSize: '0.75rem' }}>—</div>
+                              ) : (
+                                matches.map((ev) => {
+                                  const pCfg = PRIORITY_CONFIG[ev.priority] || PRIORITY_CONFIG.low;
+                                  return (
+                                    <div
+                                      key={`${ev.id}-${ev._dayIndex || 1}`}
+                                      onClick={() => openEditModal(ev)}
+                                      style={{
+                                        background: pCfg.bg,
+                                        borderLeft: `3px solid ${pCfg.color}`,
+                                        borderRadius: '6px',
+                                        padding: '0.35rem 0.45rem',
+                                        marginBottom: '0.35rem',
+                                        fontSize: '0.72rem',
+                                        lineHeight: 1.35,
+                                        cursor: 'pointer',
+                                        overflowWrap: 'anywhere'
+                                      }}
+                                    >
+                                      <div style={{ fontWeight: 700, color: pCfg.color }}>{ev.collegeName || ev.title}</div>
+                                      {ev.courseName && <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{ev.courseName}</div>}
+                                      <div style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+                                        {ev.startTime ? `${formatTime12(ev.startTime)}${ev.endTime ? `–${formatTime12(ev.endTime)}` : ''}` : 'All Day'}
+                                      </div>
+                                      {ev.trainerName && <div style={{ color: 'var(--text-secondary)' }}>Trainer: {ev.trainerName}</div>}
+                                      {ev.title && ev.collegeName && <div style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>{ev.title}</div>}
+                                    </div>
+                                  );
+                                })
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Grouped Schedule Views (Date-wise, College-wise, Trainer-wise, Programme-wise) */}
+      {!loading && viewMode === 'list' && (() => {
+        const allRows = Object.entries(eventsByDate)
+          .flatMap(([dateKey, list]) => list.map((ev) => ({ ...ev, _dateKey: dateKey })))
+          .sort((a, b) => (a._dateKey + (a.startTime || '')).localeCompare(b._dateKey + (b.startTime || '')));
+
+        const groupTabs = [
+          { id: 'date', label: 'Date-wise' },
+          { id: 'college', label: 'College-wise' },
+          { id: 'trainer', label: 'Trainer-wise' },
+          { id: 'program', label: 'Programme-wise' }
+        ];
+
+        const getGroupKey = (ev) => {
+          if (listGroupBy === 'college') return ev.collegeName || 'Unassigned College';
+          if (listGroupBy === 'trainer') return ev.trainerName || 'Unassigned Trainer';
+          if (listGroupBy === 'program') return ev.courseName || 'General';
+          return ev._dateKey;
+        };
+
+        const renderTable = (rows) => (
+          <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--bg-card)' }}>
+            <table style={{ width: '100%', minWidth: '720px', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)' }}>
+                  <th style={{ textAlign: 'left', padding: '0.65rem 0.75rem', fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Date / Day</th>
+                  <th style={{ textAlign: 'left', padding: '0.65rem 0.75rem', fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Time</th>
+                  <th style={{ textAlign: 'left', padding: '0.65rem 0.75rem', fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>College</th>
+                  <th style={{ textAlign: 'left', padding: '0.65rem 0.75rem', fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Programme / Title</th>
+                  <th style={{ textAlign: 'left', padding: '0.65rem 0.75rem', fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Trainer</th>
+                  <th style={{ textAlign: 'left', padding: '0.65rem 0.75rem', fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Priority</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((ev) => {
+                  const dObj = parseYMD(ev._dateKey);
+                  const pCfg = PRIORITY_CONFIG[ev.priority] || PRIORITY_CONFIG.low;
+                  return (
+                    <tr
+                      key={`${ev.id}-${ev._dateKey}`}
+                      onClick={() => openEditModal(ev)}
+                      style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
+                    >
+                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.82rem' }}>
+                        <div style={{ fontWeight: 700 }}>{ev._dateKey}</div>
+                        {dObj && <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{WEEKDAYS[dObj.getDay()]}</div>}
+                      </td>
+                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.82rem', fontWeight: 600 }}>
+                        {ev.startTime ? `${formatTime12(ev.startTime)}${ev.endTime ? `–${formatTime12(ev.endTime)}` : ''}` : 'All Day'}
+                      </td>
+                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.82rem', fontWeight: 600 }}>{ev.collegeName || '—'}</td>
+                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.82rem' }}>
+                        <div style={{ fontWeight: 700 }}>{ev.courseName || ev.title}</div>
+                        {ev.courseName && ev.title && <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{ev.title}</div>}
+                      </td>
+                      <td style={{ padding: '0.65rem 0.75rem', fontSize: '0.82rem' }}>{ev.trainerName || '—'}</td>
+                      <td style={{ padding: '0.65rem 0.75rem' }}>
+                        <span style={{ display: 'inline-block', padding: '0.2rem 0.55rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700, background: pCfg.bg, color: pCfg.color }}>
+                          {pCfg.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+
+        const groups = listGroupBy === 'date' ? null : [...new Set(allRows.map(getGroupKey))].sort();
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
+              {groupTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`btn ${listGroupBy === t.id ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ padding: '0.35rem 0.75rem', fontSize: '0.82rem' }}
+                  onClick={() => setListGroupBy(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+              <span style={{ marginLeft: 'auto', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                {allRows.length} session(s)
+              </span>
+            </div>
+
+            {allRows.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-secondary)', background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '12px' }}>
+                No sessions match the selected filters.
+              </div>
+            ) : listGroupBy === 'date' ? (
+              renderTable(allRows)
+            ) : (
+              groups.map((g) => {
+                const gRows = allRows.filter((ev) => getGroupKey(ev) === g);
+                return (
+                  <div key={g} style={{ display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem 0.85rem', background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderBottom: 0, borderRadius: '8px 8px 0 0', fontWeight: 700, fontSize: '0.88rem' }}>
+                      <span>{g}</span>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{gRows.length} session(s)</span>
+                    </div>
+                    {renderTable(gRows)}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        );
+      })()}
 
       {/* Create / Edit Event Modal (Admin / Coordinator) */}
       {isModalOpen && (
@@ -709,6 +1125,31 @@ export function Calendar({
                     value={form.endDate}
                     onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                     required
+                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                    Start Time (optional)
+                  </label>
+                  <input
+                    type="time"
+                    value={form.startTime}
+                    onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                    style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                    End Time (optional)
+                  </label>
+                  <input
+                    type="time"
+                    value={form.endTime}
+                    onChange={(e) => setForm({ ...form, endTime: e.target.value })}
                     style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}
                   />
                 </div>

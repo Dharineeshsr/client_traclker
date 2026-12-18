@@ -71,17 +71,21 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
     return <div className="empty-state">No colleges found.</div>;
   }
 
-  const total = items.length;
+  const filteredItems = items.filter(
+    (i) => collegeFilter === 'all' || i.name === collegeFilter
+  );
+
+  const total = filteredItems.length;
 
   // Overall College Completion
-  const collegeDoneColleges = items.filter(
+  const collegeDoneColleges = filteredItems.filter(
     (i) => i.activityStatus === 'completed' && i.calendarStatus === 'completed'
   );
-  const collegeOngoingColleges = items.filter(
+  const collegeOngoingColleges = filteredItems.filter(
     (i) => (i.activityStatus === 'ongoing' || i.calendarStatus === 'ongoing') &&
            !(i.activityStatus === 'completed' && i.calendarStatus === 'completed')
   );
-  const collegeNotInitiatedColleges = items.filter(
+  const collegeNotInitiatedColleges = filteredItems.filter(
     (i) => (i.activityStatus === 'not_initiated' || !i.activityStatus) &&
            (i.calendarStatus === 'not_initiated' || !i.calendarStatus)
   );
@@ -91,29 +95,29 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
   const dashOffset = (circumference * (1 - collegePct / 100)).toFixed(1);
 
   // Activities
-  const actDoneColleges = items.filter((i) => i.activityStatus === 'completed');
-  const actOngoingColleges = items.filter((i) => i.activityStatus === 'ongoing');
-  const actNotInitiatedColleges = items.filter(
+  const actDoneColleges = filteredItems.filter((i) => i.activityStatus === 'completed');
+  const actOngoingColleges = filteredItems.filter((i) => i.activityStatus === 'ongoing');
+  const actNotInitiatedColleges = filteredItems.filter(
     (i) => i.activityStatus !== 'completed' && i.activityStatus !== 'ongoing'
   );
   const actPct = total ? Math.round((actDoneColleges.length / total) * 100) : 0;
   const actDashOffset = (circumference * (1 - actPct / 100)).toFixed(1);
 
   // Calendar
-  const calDoneColleges = items.filter((i) => i.calendarStatus === 'completed');
-  const calOngoingColleges = items.filter((i) => i.calendarStatus === 'ongoing');
-  const calNotInitiatedColleges = items.filter(
+  const calDoneColleges = filteredItems.filter((i) => i.calendarStatus === 'completed');
+  const calOngoingColleges = filteredItems.filter((i) => i.calendarStatus === 'ongoing');
+  const calNotInitiatedColleges = filteredItems.filter(
     (i) => i.calendarStatus !== 'completed' && i.calendarStatus !== 'ongoing'
   );
   const calPct = total ? Math.round((calDoneColleges.length / total) * 100) : 0;
   const calDashOffset = (circumference * (1 - calPct / 100)).toFixed(1);
 
   // Grievance (Clean Resolution Rate: colleges with No Grievance or resolved)
-  const grievYesColleges = items.filter(
+  const grievYesColleges = filteredItems.filter(
     (i) => i.grievanceStatus === 'yes' || Boolean((i.grievance || '').trim())
   );
-  const grievNoColleges = items.filter((i) => i.grievanceStatus === 'no');
-  const grievNotMarkedColleges = items.filter(
+  const grievNoColleges = filteredItems.filter((i) => i.grievanceStatus === 'no');
+  const grievNotMarkedColleges = filteredItems.filter(
     (i) => !i.grievanceStatus && !(i.grievance || '').trim()
   );
   const grievCleanPct = total ? Math.round((grievNoColleges.length / total) * 100) : 0;
@@ -143,12 +147,64 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
     </div>
   );
 
-  const filteredItems = items.filter(
-    (i) => collegeFilter === 'all' || i.name === collegeFilter
-  );
-
   return (
     <div>
+      {/* Quick College Filter Pills */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: '0.45rem',
+          marginBottom: '1rem',
+          padding: '0.5rem 0.75rem',
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
+          borderRadius: '10px',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setCollegeFilter('all')}
+          style={{
+            padding: '0.35rem 0.8rem',
+            borderRadius: '999px',
+            border: collegeFilter === 'all' ? '1px solid var(--primary)' : '1px solid var(--border)',
+            background: collegeFilter === 'all' ? 'var(--primary)' : 'transparent',
+            color: collegeFilter === 'all' ? '#ffffff' : 'var(--text)',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          All Colleges ({items.length})
+        </button>
+        {clients.map((c) => {
+          const active = collegeFilter === c;
+          return (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCollegeFilter(c)}
+              style={{
+                padding: '0.35rem 0.8rem',
+                borderRadius: '999px',
+                border: active ? '1px solid var(--primary)' : '1px solid var(--border)',
+                background: active ? 'var(--primary)' : 'transparent',
+                color: active ? '#ffffff' : 'var(--text)',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              {c}
+            </button>
+          );
+        })}
+      </div>
+
       {/* 4 Summary Progress Cards */}
       <div className="progress-summary-grid">
         {/* Card 1: College Completion (Highlighted Cumulative Summary of Remaining 3) */}
@@ -498,31 +554,6 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
             <p className="small-text muted" style={{ margin: '0.15rem 0 0' }}>
               Full live breakdown of college activities, calendar status &amp; logged grievances.
             </p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <label style={{ fontSize: '0.86rem', fontWeight: 600, color: '#475569', whiteSpace: 'nowrap' }}>
-              Filter College:
-            </label>
-            <select
-              value={collegeFilter}
-              onChange={(e) => setCollegeFilter(e.target.value)}
-              style={{
-                padding: '0.42rem 0.8rem',
-                fontSize: '0.88rem',
-                fontWeight: 600,
-                borderRadius: '8px',
-                border: '1.5px solid var(--border)',
-                background: '#ffffff',
-                color: 'var(--text)',
-                minWidth: '180px',
-                cursor: 'pointer'
-              }}
-            >
-              <option value="all">All Colleges ({items.length})</option>
-              {items.map((i) => (
-                <option key={i.name} value={i.name}>{i.name}</option>
-              ))}
-            </select>
           </div>
         </div>
 
