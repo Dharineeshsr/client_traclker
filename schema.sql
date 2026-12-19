@@ -279,6 +279,45 @@ CREATE TABLE IF NOT EXISTS `student_batches` (
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 19. CALL LOGS (College Visits -> Call History)
+CREATE TABLE IF NOT EXISTS `call_logs` (
+  `id` VARCHAR(150) NOT NULL PRIMARY KEY,
+  `call_date` DATE NOT NULL,
+  `call_time` VARCHAR(20) NULL DEFAULT '',
+  `client_name` VARCHAR(255) NOT NULL,
+  `contact_person` VARCHAR(255) NULL DEFAULT '',
+  `phone_number` VARCHAR(50) NULL DEFAULT '',
+  `call_type` VARCHAR(30) NOT NULL DEFAULT 'Outbound',
+  `purpose` VARCHAR(255) NOT NULL DEFAULT '',
+  `outcome` VARCHAR(255) NULL DEFAULT '',
+  `notes` TEXT NULL,
+  `logged_by` VARCHAR(150) NULL DEFAULT '',
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 20. CALENDAR EVENTS (Monthly Calendar)
+CREATE TABLE IF NOT EXISTS `calendar_events` (
+  `id` VARCHAR(150) NOT NULL PRIMARY KEY,
+  `title` VARCHAR(255) NOT NULL,
+  `description` TEXT NULL,
+  `event_date` DATE NOT NULL,
+  `start_time` VARCHAR(10) NULL DEFAULT '',
+  `end_time` VARCHAR(10) NULL DEFAULT '',
+  `repeat_days` INT NOT NULL DEFAULT 1,
+  `include_saturday` TINYINT(1) NOT NULL DEFAULT 1,
+  `include_sunday` TINYINT(1) NOT NULL DEFAULT 1,
+  `priority` VARCHAR(20) NOT NULL DEFAULT 'low',
+  `category` VARCHAR(80) NULL DEFAULT 'General',
+  `trainer_name` VARCHAR(150) NULL DEFAULT '',
+  `college_name` VARCHAR(255) NULL DEFAULT '',
+  `course_name` VARCHAR(255) NULL DEFAULT '',
+  `created_by` VARCHAR(150) NULL DEFAULT '',
+  `created_by_role` VARCHAR(50) NULL DEFAULT '',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ==============================================================================
 -- INITIAL SEED DATA
 -- ==============================================================================
