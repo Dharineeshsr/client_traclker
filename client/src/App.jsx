@@ -13,8 +13,12 @@ import { AddressingGrievance } from './components/AddressingGrievance';
 import { EasyNavigator } from './components/EasyNavigator';
 import { Calendar as CalendarPage } from './components/Calendar';
 import { NotificationBell } from './components/NotificationBell';
+import UserAvatar from './components/UserAvatar';
+import Rewards from './components/Rewards';
 import {
   LayoutDashboard,
+  Menu,
+  X,
   Building2,
   ClipboardList,
   Users,
@@ -22,12 +26,14 @@ import {
   MapPin,
   Compass,
   Calendar as CalendarIcon,
+  Award,
   FileSpreadsheet,
   Edit,
   FileText,
   History,
   AlertCircle,
   Pencil,
+  Trash2,
   RefreshCw,
   LogOut,
   Sparkles,
@@ -54,8 +60,19 @@ function todayISO() {
 
 function formatTimestamp(isoStr) {
   if (!isoStr) return '';
-  const d = new Date(isoStr);
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  let normalized = String(isoStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?(\.\d+)?$/.test(normalized)) {
+    normalized = normalized.replace(' ', 'T') + 'Z';
+  }
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString([], {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
 }
 
 const DEFAULT_CLIENTS = ['NPR', 'AVS', 'SINCET', 'IFET', 'IG', 'ARJUN'];
@@ -89,6 +106,8 @@ const SEED_USERS = [
   }
 ];
 
+const SHOW_TRAINING_DETAILS = false;
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => {
     try {
@@ -119,7 +138,9 @@ export default function App() {
     studentPromotions: [],
     studentBatches: []
   });
+  const [calendarEvents, setCalendarEvents] = useState([]);
 
+  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 860 : true));
   const [activePanel, setActivePanel] = useState(() => {
     try {
       const saved = localStorage.getItem('client_tracker_session');
@@ -129,7 +150,7 @@ export default function App() {
         if (roleLower === 'ao') return 'mark-attendance';
         if (roleLower === 'trainer') return 'dashboard';
       }
-    } catch (e) {}
+    } catch (e) { }
     return 'dashboard';
   });
   const [selectedClientConclusion, setSelectedClientConclusion] = useState(null);
@@ -141,7 +162,7 @@ export default function App() {
         const roleLower = (parsed.role || '').toLowerCase();
         if (roleLower === 'trainer') return 'training';
       }
-    } catch (e) {}
+    } catch (e) { }
     return 'acg';
   });
   const [acgSubTab, setAcgSubTab] = useState('log'); // 'log' | 'submissions' | 'myreports'
@@ -154,6 +175,7 @@ export default function App() {
   const [filterFaculty, setFilterFaculty] = useState('all');
   const [filterDate, setFilterDate] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [selectedReportIds, setSelectedReportIds] = useState([]);
   const [adminFilterDate, setAdminFilterDate] = useState('');
 
   // Edit Submission Modal State
@@ -177,6 +199,9 @@ export default function App() {
         setPortalData(data);
         setHasLoadedData(true);
       }
+      api.fetchCalendarEvents().then((evs) => {
+        if (Array.isArray(evs)) setCalendarEvents(evs);
+      }).catch(() => { });
       const health = await api.checkHealth();
       if (health.ok) {
         setDbMode(health.mode || 'Local MySQL Workbench');
@@ -194,7 +219,7 @@ export default function App() {
             setGoogleClientId(gCfg.clientId.trim());
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     loadData();
     const saved = localStorage.getItem('client_tracker_session');
@@ -209,7 +234,7 @@ export default function App() {
           setActivePanel('dashboard');
           setDashboardTab('training');
         }
-      } catch (e) {}
+      } catch (e) { }
     }
   }, []);
 
@@ -537,7 +562,7 @@ export default function App() {
           setCurrentUser(updatedSession);
           try {
             localStorage.setItem('client_tracker_session', JSON.stringify(updatedSession));
-          } catch (e) {}
+          } catch (e) { }
         }
         loadData();
       }
@@ -968,8 +993,8 @@ export default function App() {
         const readArr = Array.isArray(n.readBy)
           ? n.readBy
           : typeof n.readBy === 'string'
-          ? (() => { try { return JSON.parse(n.readBy); } catch { return []; } })()
-          : [];
+            ? (() => { try { return JSON.parse(n.readBy); } catch { return []; } })()
+            : [];
         if (readArr.includes(userId)) return n;
         return { ...n, readBy: [...readArr, userId] };
       })
@@ -1085,6 +1110,78 @@ export default function App() {
       }
     } catch (err) {
       alert('Error saving grievance resolution: ' + err.message);
+    }
+  };
+
+  const handleDeleteReport = async (report) => {
+    if (!window.confirm(`Delete submission for ${report.date}? This action cannot be undone.`)) return;
+    try {
+      const res = await api.deleteReport(report.id);
+      if (res.ok) {
+        setSelectedReportIds((prev) => prev.filter((id) => id !== report.id));
+        showToast('✓ Submission deleted.');
+        loadData();
+      }
+    } catch (err) {
+      alert('Error deleting submission: ' + err.message);
+    }
+  };
+
+  const handleBulkDeleteReports = async () => {
+    if (selectedReportIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedReportIds.length} selected submission(s)? This action cannot be undone.`)) return;
+    try {
+      const res = await api.bulkDeleteReports(selectedReportIds);
+      if (res.ok) {
+        setSelectedReportIds([]);
+        showToast(`✓ Deleted ${selectedReportIds.length} submission(s).`);
+        loadData();
+      }
+    } catch (err) {
+      alert('Error deleting submissions: ' + err.message);
+    }
+  };
+
+  const handleToggleReportSelect = (id) => {
+    setSelectedReportIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkDeleteGrievances = async (items) => {
+    if (!items || items.length === 0) return;
+    if (!window.confirm(`Delete ${items.length} selected grievance(s)? This action cannot be undone.`)) return;
+    try {
+      const res = await api.bulkDeleteGrievances(
+        items.map((item) => ({
+          reportId: item.reportId,
+          clientName: item.collegeName,
+          reportDate: item.date
+        }))
+      );
+      if (res.ok) {
+        showToast(`✓ Deleted ${items.length} grievance(s).`);
+        loadData();
+      }
+    } catch (err) {
+      alert('Error deleting grievances: ' + err.message);
+    }
+  };
+
+  const handleDeleteGrievance = async (item) => {
+    if (!window.confirm(`Delete grievance for ${item.collegeName} (${item.date})? This action cannot be undone.`)) return;
+    try {
+      const res = await api.deleteGrievance({
+        reportId: item.reportId,
+        clientName: item.collegeName,
+        reportDate: item.date
+      });
+      if (res.ok) {
+        showToast('✓ Grievance deleted.');
+        loadData();
+      }
+    } catch (err) {
+      alert('Error deleting grievance: ' + err.message);
     }
   };
 
@@ -1334,39 +1431,39 @@ export default function App() {
                   type="button"
                   className="btn btn-full"
                   onClick={handleDirectGoogleSignIn}
-                style={{
-                  background: '#ffffff',
-                  color: '#3c4043',
-                  border: '1px solid #dadce0',
-                  borderRadius: '8px',
-                  padding: '0.65rem 1rem',
-                  fontSize: '0.92rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.75rem',
-                  boxShadow: '0 1px 3px rgba(60,64,67, 0.08)',
-                  cursor: 'pointer',
-                  transition: 'background 0.2s, box-shadow 0.2s'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#f8fafd';
-                  e.currentTarget.style.boxShadow = '0 2px 6px rgba(60,64,67, 0.15)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = '#ffffff';
-                  e.currentTarget.style.boxShadow = '0 1px 3px rgba(60,64,67, 0.08)';
-                }}
-              >
-                <svg width="18" height="18" viewBox="0 0 18 18">
-                  <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z" />
-                  <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z" />
-                  <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z" />
-                  <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z" />
-                </svg>
-                <span>Sign in with Google</span>
-              </button>
+                  style={{
+                    background: '#ffffff',
+                    color: '#3c4043',
+                    border: '1px solid #dadce0',
+                    borderRadius: '8px',
+                    padding: '0.65rem 1rem',
+                    fontSize: '0.92rem',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.75rem',
+                    boxShadow: '0 1px 3px rgba(60,64,67, 0.08)',
+                    cursor: 'pointer',
+                    transition: 'background 0.2s, box-shadow 0.2s'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = '#f8fafd';
+                    e.currentTarget.style.boxShadow = '0 2px 6px rgba(60,64,67, 0.15)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = '#ffffff';
+                    e.currentTarget.style.boxShadow = '0 1px 3px rgba(60,64,67, 0.08)';
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 18 18">
+                    <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z" />
+                    <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z" />
+                    <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z" />
+                    <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z" />
+                  </svg>
+                  <span>Sign in with Google</span>
+                </button>
               )}
             </div>
           </form>
@@ -1388,11 +1485,11 @@ export default function App() {
 
   const aoTrainingDetails = isAO
     ? (portalData.trainingDetails || []).filter((t) => {
-        // Match if explicitly assigned to this AO, or matches the AO's mapped colleges
-        const isDirectlyAssigned = t.assignedAoId === currentUser?.id;
-        const matchesCollege = permittedColleges.some((c) => (t.collegeName || '').trim().toLowerCase() === c.trim().toLowerCase());
-        return isDirectlyAssigned || matchesCollege;
-      })
+      // Match if explicitly assigned to this AO, or matches the AO's mapped colleges
+      const isDirectlyAssigned = t.assignedAoId === currentUser?.id;
+      const matchesCollege = permittedColleges.some((c) => (t.collegeName || '').trim().toLowerCase() === c.trim().toLowerCase());
+      return isDirectlyAssigned || matchesCollege;
+    })
     : (portalData.trainingDetails || []);
 
   const aoStudents = isAO
@@ -1430,10 +1527,21 @@ export default function App() {
     return (
       <article key={r.id} className="report-card">
         <div className="report-header">
-          <div>
-            {showFaculty && <strong>{facTitle} · </strong>}
-            <span>Date: <strong>{r.date}</strong></span>
-            <div className="muted small-text">Updated {formatTimestamp(r.updatedAt)}</div>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem' }}>
+            {(currentUser.role === 'admin' || r.facultyId === currentUser.id) && (
+              <input
+                type="checkbox"
+                checked={selectedReportIds.includes(r.id)}
+                onChange={() => handleToggleReportSelect(r.id)}
+                aria-label={`Select submission for ${r.date}`}
+                style={{ marginTop: '0.2rem', cursor: 'pointer', width: '16px', height: '16px' }}
+              />
+            )}
+            <div>
+              {showFaculty && <strong>{facTitle} · </strong>}
+              <span>Date: <strong>{r.date}</strong></span>
+              <div className="muted small-text">Updated {formatTimestamp(r.updatedAt)}</div>
+            </div>
           </div>
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
             <span className={`badge ${isIncomp ? 'badge-danger' : 'badge-success'}`}>
@@ -1441,15 +1549,26 @@ export default function App() {
             </span>
             {isGriev && <span className="badge badge-danger">Grievance Reported</span>}
             {(currentUser.role === 'admin' || r.facultyId === currentUser.id) && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                style={{ fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-                onClick={() => openEditModal(r)}
-              >
-                <Pencil size={13} />
-                <span>Edit Submission</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  onClick={() => openEditModal(r)}
+                >
+                  <Pencil size={13} />
+                  <span>Edit Submission</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: '#dc2626' }}
+                  onClick={() => handleDeleteReport(r)}
+                >
+                  <Trash2 size={13} />
+                  <span>Delete</span>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -1585,10 +1704,10 @@ export default function App() {
               {currentUser?.role === 'coordinator'
                 ? 'CO-ORDINATOR'
                 : currentUser?.role === 'trainer'
-                ? 'TRAINER'
-                : currentUser?.role === 'ao'
-                ? 'AO'
-                : (currentUser?.role || 'USER').toUpperCase()}
+                  ? 'TRAINER'
+                  : currentUser?.role === 'ao'
+                    ? 'AO'
+                    : (currentUser?.role || 'USER').toUpperCase()}
             </span>
           </div>
         </div>
@@ -1617,37 +1736,11 @@ export default function App() {
               border: '1px solid var(--border)'
             }}
           >
-            {currentUser?.avatar ? (
-              <img
-                src={currentUser.avatar}
-                alt={currentUser?.name || 'User'}
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '1.5px solid var(--primary)'
-                }}
-              />
-            ) : (
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  background: 'var(--primary-soft)',
-                  color: 'var(--primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 700,
-                  fontSize: '0.82rem'
-                }}
-                title={currentUser?.name || 'User'}
-              >
-                <User size={18} />
-              </div>
-            )}
+            <UserAvatar
+              src={currentUser?.avatar}
+              name={currentUser?.name || 'User'}
+              size={32}
+            />
             <span id="current-user-label" className="user-label" style={{ fontWeight: 600, color: '#1f2937' }}>
               {currentUser?.name || 'User'}
             </span>
@@ -1659,13 +1752,38 @@ export default function App() {
         </div>
       </header>
 
+      {!sidebarOpen && (
+        <div className="sidebar-toggle-bar">
+          <button
+            type="button"
+            className="hamburger-btn"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open navigation menu"
+            title="Open menu"
+          >
+            <Menu size={20} />
+          </button>
+        </div>
+      )}
+
       {/* ADMIN VIEW */}
       {currentUser.role === 'admin' ? (
         <main id="admin-view" className="admin-layout">
           {/* Admin Sidebar Navigation */}
-          <aside className="admin-sidebar">
-            <div className="admin-nav-title">Admin Menu</div>
-            <nav>
+          <aside className={`admin-sidebar ${sidebarOpen ? 'open' : 'collapsed'}`}>
+            <div className="sidebar-header">
+              <div className="admin-nav-title">Admin Menu</div>
+              <button
+                type="button"
+                className="sidebar-close-btn"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close navigation menu"
+                title="Close menu"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <nav className="sidebar-nav">
               <ul className="admin-nav-list">
                 <li>
                   <button
@@ -1680,16 +1798,6 @@ export default function App() {
                 <li>
                   <button
                     type="button"
-                    className={`admin-nav-btn ${activePanel === 'calendar' ? 'active' : ''}`}
-                    onClick={() => setActivePanel('calendar')}
-                  >
-                    <span className="nav-icon"><CalendarIcon size={17} /></span>
-                    <span>Calendar</span>
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
                     className={`admin-nav-btn ${activePanel === 'acg' ? 'active' : ''}`}
                     onClick={() => setActivePanel('acg')}
                   >
@@ -1697,16 +1805,18 @@ export default function App() {
                     <span>ACG Details</span>
                   </button>
                 </li>
-                <li>
-                  <button
-                    type="button"
-                    className={`admin-nav-btn ${(activePanel === 'training' || activePanel === 'mark-attendance') ? 'active' : ''}`}
-                    onClick={() => setActivePanel('training')}
-                  >
-                    <span className="nav-icon"><GraduationCap size={17} /></span>
-                    <span>Training Details</span>
-                  </button>
-                </li>
+                {SHOW_TRAINING_DETAILS && (
+                  <li>
+                    <button
+                      type="button"
+                      className={`admin-nav-btn ${(activePanel === 'training' || activePanel === 'mark-attendance') ? 'active' : ''}`}
+                      onClick={() => setActivePanel('training')}
+                    >
+                      <span className="nav-icon"><GraduationCap size={17} /></span>
+                      <span>Training Details</span>
+                    </button>
+                  </li>
+                )}
                 <li>
                   <button
                     type="button"
@@ -1715,6 +1825,26 @@ export default function App() {
                   >
                     <span className="nav-icon"><MapPin size={17} /></span>
                     <span>College Visits</span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className={`admin-nav-btn ${activePanel === 'rewards' ? 'active' : ''}`}
+                    onClick={() => setActivePanel('rewards')}
+                  >
+                    <span className="nav-icon"><Award size={17} /></span>
+                    <span>Rewards</span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className={`admin-nav-btn ${activePanel === 'calendar' ? 'active' : ''}`}
+                    onClick={() => setActivePanel('calendar')}
+                  >
+                    <span className="nav-icon"><CalendarIcon size={17} /></span>
+                    <span>Calendar</span>
                   </button>
                 </li>
                 <li>
@@ -1746,7 +1876,6 @@ export default function App() {
             {/* Top Welcome Header - only on dashboard page */}
             {(activePanel === 'dashboard' || activePanel === 'training-dashboard') && (
               <div className="top-welcome-banner">
-                <div className="top-welcome-category">OVERVIEW · ADMIN WORKSPACE</div>
                 <h1 className="top-welcome-title">Welcome back, {currentUser?.name || 'Administrator'}</h1>
               </div>
             )}
@@ -1768,7 +1897,8 @@ export default function App() {
                     collegeVisits: portalData.collegeVisits || [],
                     visitDriveItems: portalData.visitDriveItems || [],
                     grievanceResolutions: portalData.grievanceResolutions || [],
-                    navigatorTables: portalData.navigatorTables || []
+                    navigatorTables: portalData.navigatorTables || [],
+                    showTrainingDetails: SHOW_TRAINING_DETAILS
                   }}
                 />
               </section>
@@ -1788,11 +1918,23 @@ export default function App() {
               </section>
             )}
 
+            {/* PANEL: REWARDS */}
+            {activePanel === 'rewards' && (
+              <section className="admin-panel">
+                <div className="panel-header-row">
+                  <div>
+                    <h2>Rewards</h2>
+                  </div>
+                </div>
+                <Rewards colleges={allColleges} />
+              </section>
+            )}
+
             {/* PANEL: COMBINED DASHBOARD (ACG & TRAINING IN TWO CARDS) */}
             {(activePanel === 'dashboard' || activePanel === 'training-dashboard') && (
               <section className="admin-panel">
                 {/* Colourful Per-Client Conclusion Cards */}
-                <div style={{ marginBottom: '1.25rem' }}>
+                <div style={{ marginBottom: '32px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
                     <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
                       Client-Wise Conclusion Overview ({allColleges.length})
@@ -1812,9 +1954,17 @@ export default function App() {
                         'linear-gradient(135deg, #7c3aed 0%, #a855f7 100%)',
                         'linear-gradient(135deg, #ea580c 0%, #f59e0b 100%)',
                         'linear-gradient(135deg, #db2777 0%, #f43f5e 100%)',
-                        'linear-gradient(135deg, #0284c7 0%, #06b6d4 100%)'
+                        'linear-gradient(135deg, #0284c7 0%, #06b6d4 100%)',
+                        'linear-gradient(135deg, #0f766e 0%, #14b8a6 100%)',
+                        'linear-gradient(135deg, #b45309 0%, #eab308 100%)',
+                        'linear-gradient(135deg, #be123c 0%, #fb7185 100%)',
+                        'linear-gradient(135deg, #1d4ed8 0%, #60a5fa 100%)',
+                        'linear-gradient(135deg, #4338ca 0%, #818cf8 100%)',
+                        'linear-gradient(135deg, #15803d 0%, #4ade80 100%)'
                       ];
-                      const bg = gradients[idx % gradients.length];
+                      const bg = idx < gradients.length
+                        ? gradients[idx]
+                        : `linear-gradient(135deg, hsl(${Math.round((idx * 137.508) % 360)}, 72%, 44%) 0%, hsl(${Math.round((idx * 137.508 + 24) % 360)}, 78%, 54%) 100%)`;
 
                       // Latest ACG info for this college
                       let latestClient = null;
@@ -1829,14 +1979,14 @@ export default function App() {
                       const calStatus = latestClient?.calendarStatus || 'not_initiated';
                       const hasGriev = latestClient?.grievanceStatus === 'yes' || Boolean((latestClient?.grievance || '').trim());
 
-                      const collegeTrainings = (portalData.trainingDetails || []).filter(
-                        (t) => t.collegeName === collegeName || t.college === collegeName
+                      const collegeCalendarTrainings = (calendarEvents || []).filter(
+                        (ev) => ev.category === 'Training' && (ev.collegeName === collegeName || ev.college === collegeName)
                       ).length;
-                      const collegeStudents = (portalData.students || []).filter(
-                        (s) => s.collegeName === collegeName || s.college === collegeName
+                      const collegeInboundVisits = (portalData.collegeVisits || []).filter(
+                        (v) => (v.visitType || 'our_faculty') === 'our_faculty' && (v.collegeName === collegeName || v.college === collegeName || v.clientName === collegeName)
                       ).length;
-                      const collegeVisits = (portalData.visitNotesList || []).filter(
-                        (v) => v.collegeName === collegeName || v.college === collegeName
+                      const collegeOutboundVisits = (portalData.collegeVisits || []).filter(
+                        (v) => v.visitType === 'other_faculty' && (v.collegeName === collegeName || v.college === collegeName || v.clientName === collegeName)
                       ).length;
 
                       return (
@@ -1865,15 +2015,15 @@ export default function App() {
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem', marginTop: '0.2rem', paddingTop: '0.5rem', borderTop: '1px solid rgba(255,255,255,0.22)', fontSize: '0.76rem' }}>
                             <div>
                               <div style={{ opacity: 0.85, fontSize: '0.68rem' }}>Trainings</div>
-                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeTrainings}</div>
+                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeCalendarTrainings}</div>
                             </div>
                             <div>
-                              <div style={{ opacity: 0.85, fontSize: '0.68rem' }}>Students</div>
-                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeStudents}</div>
+                              <div style={{ opacity: 0.85, fontSize: '0.68rem' }}>Inbound</div>
+                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeInboundVisits}</div>
                             </div>
                             <div>
-                              <div style={{ opacity: 0.85, fontSize: '0.68rem' }}>Visits</div>
-                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeVisits}</div>
+                              <div style={{ opacity: 0.85, fontSize: '0.68rem' }}>Outbound</div>
+                              <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{collegeOutboundVisits}</div>
                             </div>
                           </div>
                         </div>
@@ -1906,40 +2056,44 @@ export default function App() {
                       </p>
                       <div className="dashboard-nav-card-meta">
                         <span className="dashboard-nav-meta-tag">{allColleges.length} Colleges Tracked</span>
-                        <span className="dashboard-nav-meta-link">
-                          Open ACG Dashboard <ArrowRight size={14} />
-                        </span>
+                        {false && (
+                          <span className="dashboard-nav-meta-link">
+                            Open ACG Dashboard <ArrowRight size={14} />
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  <div
-                    className={`dashboard-nav-card ${dashboardTab === 'training' ? 'active' : ''}`}
-                    onClick={() => {
-                      setDashboardTab('training');
-                    }}
-                  >
-                    <div className="dashboard-nav-card-icon" style={{ background: 'linear-gradient(135deg, #f5f3ff, #ede9fe)', color: '#7c3aed' }}>
-                      <GraduationCap size={26} />
-                    </div>
-                    <div className="dashboard-nav-card-info">
-                      <div className="dashboard-nav-card-header">
-                        <h3>Training Dashboard</h3>
-                        <span className="dashboard-card-status-pill">
-                          {dashboardTab === 'training' ? 'Active View' : 'Switch'}
-                        </span>
+                  {false && (
+                    <div
+                      className={`dashboard-nav-card ${dashboardTab === 'training' ? 'active' : ''}`}
+                      onClick={() => {
+                        setDashboardTab('training');
+                      }}
+                    >
+                      <div className="dashboard-nav-card-icon" style={{ background: 'linear-gradient(135deg, #f5f3ff, #ede9fe)', color: '#7c3aed' }}>
+                        <GraduationCap size={26} />
                       </div>
-                      <p className="dashboard-nav-card-desc">
-                        Offline &amp; online sessions, student strength, attendees count &amp; trainer metrics
-                      </p>
-                      <div className="dashboard-nav-card-meta">
-                        <span className="dashboard-nav-meta-tag">{trainingCoursesCount} Training Courses</span>
-                        <span className="dashboard-nav-meta-link">
-                          Open Training Dashboard <ArrowRight size={14} />
-                        </span>
+                      <div className="dashboard-nav-card-info">
+                        <div className="dashboard-nav-card-header">
+                          <h3>Training Dashboard</h3>
+                          <span className="dashboard-card-status-pill">
+                            {dashboardTab === 'training' ? 'Active View' : 'Switch'}
+                          </span>
+                        </div>
+                        <p className="dashboard-nav-card-desc">
+                          Offline &amp; online sessions, student strength, attendees count &amp; trainer metrics
+                        </p>
+                        <div className="dashboard-nav-card-meta">
+                          <span className="dashboard-nav-meta-tag">{trainingCoursesCount} Training Courses</span>
+                          <span className="dashboard-nav-meta-link">
+                            Open Training Dashboard <ArrowRight size={14} />
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* VIEW 1: ACG DASHBOARD */}
@@ -2153,6 +2307,37 @@ export default function App() {
                             Clear
                           </button>
                         )}
+                        {filteredSubmissions.length > 0 && (
+                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              checked={
+                                filteredSubmissions.length > 0 &&
+                                filteredSubmissions.every((r) => selectedReportIds.includes(r.id))
+                              }
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedReportIds(filteredSubmissions.map((r) => r.id));
+                                } else {
+                                  setSelectedReportIds([]);
+                                }
+                              }}
+                              style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                            />
+                            <span>Select All</span>
+                          </label>
+                        )}
+                        {selectedReportIds.length > 0 && (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={handleBulkDeleteReports}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                          >
+                            <Trash2 size={13} />
+                            <span>Delete Selected ({selectedReportIds.length})</span>
+                          </button>
+                        )}
                         <span className="count-pill">{filteredSubmissions.length} Reports</span>
                       </div>
                     </div>
@@ -2174,6 +2359,8 @@ export default function App() {
                     users={portalData.users || []}
                     resolutions={portalData.grievanceResolutions || []}
                     onSaveResolution={handleSaveResolution}
+                    onDeleteGrievance={handleDeleteGrievance}
+                    onBulkDeleteGrievances={handleBulkDeleteGrievances}
                     currentUser={currentUser}
                   />
                 )}
@@ -2261,11 +2448,22 @@ export default function App() {
         /* USER / FACULTY / CO-ORDINATOR / TRAINER VIEW */
         <main id="faculty-view" className="faculty-layout">
           {/* Sidebar Navigation */}
-          <aside className="faculty-sidebar">
-            <div className="faculty-nav-title">
-              {currentUser.role === 'trainer' ? 'Trainer Menu' : currentUser.role === 'coordinator' ? 'Co-ordinator Menu' : `${currentUser.role.toUpperCase()} Menu`}
+          <aside className={`faculty-sidebar ${sidebarOpen ? 'open' : 'collapsed'}`}>
+            <div className="sidebar-header">
+              <div className="faculty-nav-title">
+                {currentUser.role === 'trainer' ? 'Trainer Menu' : currentUser.role === 'coordinator' ? 'Co-ordinator Menu' : `${currentUser.role.toUpperCase()} Menu`}
+              </div>
+              <button
+                type="button"
+                className="sidebar-close-btn"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close navigation menu"
+                title="Close menu"
+              >
+                <X size={16} />
+              </button>
             </div>
-            <nav>
+            <nav className="sidebar-nav">
               <ul className="faculty-nav-list">
                 {(isPagePermitted('dashboard') || isPagePermitted('training-dashboard')) && (
                   <li>
@@ -2276,18 +2474,6 @@ export default function App() {
                     >
                       <span className="nav-icon"><LayoutDashboard size={17} /></span>
                       <span>Dashboard</span>
-                    </button>
-                  </li>
-                )}
-                {isPagePermitted('calendar') && (
-                  <li>
-                    <button
-                      type="button"
-                      className={`faculty-nav-btn ${activePanel === 'calendar' ? 'active' : ''}`}
-                      onClick={() => setActivePanel('calendar')}
-                    >
-                      <span className="nav-icon"><CalendarIcon size={17} /></span>
-                      <span>Calendar</span>
                     </button>
                   </li>
                 )}
@@ -2303,7 +2489,7 @@ export default function App() {
                     </button>
                   </li>
                 )}
-                {(isPagePermitted('training') || isPagePermitted('mark-attendance')) && (
+                {SHOW_TRAINING_DETAILS && (isPagePermitted('training') || isPagePermitted('mark-attendance')) && (
                   <li>
                     <button
                       type="button"
@@ -2324,6 +2510,30 @@ export default function App() {
                     >
                       <span className="nav-icon"><MapPin size={17} /></span>
                       <span>College Visits</span>
+                    </button>
+                  </li>
+                )}
+                {isPagePermitted('rewards') && (
+                  <li>
+                    <button
+                      type="button"
+                      className={`faculty-nav-btn ${activePanel === 'rewards' ? 'active' : ''}`}
+                      onClick={() => setActivePanel('rewards')}
+                    >
+                      <span className="nav-icon"><Award size={17} /></span>
+                      <span>Rewards</span>
+                    </button>
+                  </li>
+                )}
+                {isPagePermitted('calendar') && (
+                  <li>
+                    <button
+                      type="button"
+                      className={`faculty-nav-btn ${activePanel === 'calendar' ? 'active' : ''}`}
+                      onClick={() => setActivePanel('calendar')}
+                    >
+                      <span className="nav-icon"><CalendarIcon size={17} /></span>
+                      <span>Calendar</span>
                     </button>
                   </li>
                 )}
@@ -2348,9 +2558,6 @@ export default function App() {
             {/* Top Welcome Header - only on dashboard page */}
             {(activePanel === 'dashboard' || activePanel === 'training-dashboard') && (
               <div className="top-welcome-banner">
-                <div className="top-welcome-category">
-                  OVERVIEW · {currentUser?.role === 'coordinator' ? 'CO-ORDINATOR' : (currentUser?.role || 'FACULTY').toUpperCase()} WORKSPACE
-                </div>
                 <h1 className="top-welcome-title">Welcome back, {currentUser?.name || 'Faculty'}</h1>
               </div>
             )}
@@ -2374,7 +2581,8 @@ export default function App() {
                     collegeVisits: portalData.collegeVisits || [],
                     visitDriveItems: portalData.visitDriveItems || [],
                     grievanceResolutions: portalData.grievanceResolutions || [],
-                    navigatorTables: portalData.navigatorTables || []
+                    navigatorTables: portalData.navigatorTables || [],
+                    showTrainingDetails: SHOW_TRAINING_DETAILS
                   } : null}
                 />
               </section>
@@ -2396,6 +2604,18 @@ export default function App() {
                   }
                   showToast={showToast}
                 />
+              </section>
+            )}
+
+            {/* PANEL: REWARDS */}
+            {activePanel === 'rewards' && (
+              <section className="faculty-panel">
+                <div className="panel-header-row">
+                  <div>
+                    <h2>Rewards</h2>
+                  </div>
+                </div>
+                <Rewards colleges={allColleges} />
               </section>
             )}
 
@@ -2427,15 +2647,17 @@ export default function App() {
                         </p>
                         <div className="dashboard-nav-card-meta">
                           <span className="dashboard-nav-meta-tag">{facultyClients.length} Assigned Colleges</span>
-                          <span className="dashboard-nav-meta-link">
-                            Open ACG Dashboard <ArrowRight size={14} />
-                          </span>
+                          {false && (
+                            <span className="dashboard-nav-meta-link">
+                              Open ACG Dashboard <ArrowRight size={14} />
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
                   )}
 
-                  {isPagePermitted('dashboard_training') && (
+                  {false && isPagePermitted('dashboard_training') && (
                     <div
                       className={`dashboard-nav-card ${dashboardTab === 'training' ? 'active' : ''}`}
                       onClick={() => {
@@ -2610,6 +2832,8 @@ export default function App() {
                     users={portalData.users || []}
                     resolutions={portalData.grievanceResolutions || []}
                     onSaveResolution={handleSaveResolution}
+                    onDeleteGrievance={handleDeleteGrievance}
+                    onBulkDeleteGrievances={handleBulkDeleteGrievances}
                     currentUser={currentUser}
                     canEdit={isPageActionAllowed('acg_grievance', 'update')}
                   />

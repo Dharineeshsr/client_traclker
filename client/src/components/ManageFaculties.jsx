@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { UserPlus, Plus, Trash2, Edit2, Check, X, Shield, Users as UsersIcon, Mail, ShieldCheck, Search, Camera, Upload, Download, FileSpreadsheet, User } from 'lucide-react';
 import { RolePermissionsManager } from './RolePermissionsManager';
+import UserAvatar from './UserAvatar';
 
 const ROLES = [
   { key: 'admin', label: 'Admin', desc: 'Full Privilege' },
   { key: 'coordinator', label: 'Co-ordinator', desc: 'Manage ACG & Visits' },
-  { key: 'trainer', label: 'Trainer', desc: 'Training Dashboard & Details only' },
-  { key: 'ao', label: 'AO', desc: 'Attendance Officer' }
+  { key: 'trainer', label: 'Trainer', desc: 'Training Dashboard & Details only' }
 ];
 
 export function ManageFaculties({
@@ -972,17 +972,12 @@ export function ManageFaculties({
                     <div className="stack-md">
                       {/* Photo in Edit Mode */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.6rem', background: '#ffffff', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
-                        {editAvatar ? (
-                          <img
-                            src={editAvatar}
-                            alt="Avatar"
-                            style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--primary)' }}
-                          />
-                        ) : (
-                          <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }}>
-                            <User size={24} />
-                          </div>
-                        )}
+                        <UserAvatar
+                          src={editAvatar}
+                          name={editName || 'User'}
+                          size={48}
+                          border="2px solid var(--primary)"
+                        />
                         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                           <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer', padding: '0.25rem 0.6rem', fontSize: '0.78rem' }}>
                             <Upload size={12} style={{ marginRight: '4px' }} />
@@ -1186,36 +1181,12 @@ export function ManageFaculties({
                   <div className="faculty-row-head">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                       {/* User Avatar */}
-                      {f.avatar ? (
-                        <img
-                          src={f.avatar}
-                          alt={f.name}
-                          style={{
-                            width: '42px',
-                            height: '42px',
-                            borderRadius: '50%',
-                            objectFit: 'cover',
-                            border: '1.5px solid var(--border)',
-                            flexShrink: 0
-                          }}
-                        />
-                      ) : (
-                        <div
-                          style={{
-                            width: '42px',
-                            height: '42px',
-                            borderRadius: '50%',
-                            background: '#e2e8f0',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#64748b',
-                            flexShrink: 0
-                          }}
-                        >
-                          <User size={20} />
-                        </div>
-                      )}
+                      <UserAvatar
+                        src={f.avatar}
+                        name={f.name}
+                        size={42}
+                        border="1.5px solid var(--border)"
+                      />
 
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>

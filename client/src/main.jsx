@@ -53,7 +53,7 @@ class ErrorBoundary extends Component {
                 onClick={() => {
                   try {
                     localStorage.removeItem('client_tracker_session');
-                  } catch (e) {}
+                  } catch {}
                   window.location.reload();
                 }}
                 style={{

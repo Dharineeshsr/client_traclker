@@ -11,12 +11,19 @@ import {
   Flag,
   Repeat,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  FileText,
+  Users,
+  MapPin,
+  Award,
+  RefreshCw
 } from 'lucide-react';
 import {
   fetchCalendarEvents,
   saveCalendarEvent,
-  deleteCalendarEvent
+  deleteCalendarEvent,
+  clearAllCalendarEvents,
+  fetchCalendarTodaySummary
 } from '../services/api';
 
 const PRIORITY_CONFIG = {
@@ -115,6 +122,42 @@ export function Calendar({
   const [collegeFilter, setCollegeFilter] = useState('all');
   const [courseFilter, setCourseFilter] = useState('all');
   const [trainerFilter, setTrainerFilter] = useState('all');
+
+  // Today Summary state
+  const todayKey = formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+  const [summaryDate, setSummaryDate] = useState(todayKey);
+  const [summaryData, setSummaryData] = useState(null);
+  const [summaryCallHistory, setSummaryCallHistory] = useState([]);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryError, setSummaryError] = useState('');
+
+  const loadTodaySummary = async (targetDate = summaryDate) => {
+    setSummaryLoading(true);
+    setSummaryError('');
+    try {
+      const [data, callsRes] = await Promise.all([
+        fetchCalendarTodaySummary(targetDate),
+        fetch('/api/call-history').then((r) => (r.ok ? r.json() : [])).catch(() => [])
+      ]);
+      setSummaryData(data);
+      const allCalls = Array.isArray(callsRes) ? callsRes : (callsRes?.calls || callsRes?.data || []);
+      const dayCalls = allCalls.filter((c) => {
+        const d = (c.callDate || c.date || c.createdAt || '').slice(0, 10);
+        return d === targetDate;
+      });
+      setSummaryCallHistory(dayCalls);
+    } catch (err) {
+      setSummaryError(err.message || 'Failed to load summary');
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (viewMode === 'summary') {
+      loadTodaySummary(summaryDate);
+    }
+  }, [viewMode, summaryDate]);
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -380,6 +423,8 @@ export function Calendar({
     }
   };
 
+  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
+
   const handleDelete = async (id) => {
     if (!canManage || !id) return;
     if (!window.confirm('Delete this calendar event?')) return;
@@ -392,6 +437,29 @@ export function Calendar({
     } catch (err) {
       if (showToast) showToast(err.message || 'Failed to delete event', 'error');
     }
+  };
+
+  const handleClearAllTasks = async () => {
+    if (!isAdmin) return;
+    if (!window.confirm('Clear all calendar tasks/events? This action cannot be undone.')) return;
+    try {
+      await clearAllCalendarEvents();
+      await loadEvents();
+      setIsModalOpen(false);
+      setSelectedEvent(null);
+      if (showToast) showToast('✓ All calendar tasks cleared.');
+    } catch (err) {
+      if (showToast) showToast(err.message || 'Failed to clear all tasks', 'error');
+    }
+  };
+
+  const handleClearDates = () => {
+    if (!isAdmin) return;
+    setViewYear(today.getFullYear());
+    setViewMonth(today.getMonth());
+    setSelectedDate(todayKey);
+    setSummaryDate(todayKey);
+    if (showToast) showToast('✓ Calendar dates reset to today.');
   };
 
   return (
@@ -423,6 +491,19 @@ export function Calendar({
 
         {/* Month Navigation & Actions */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem' }}>
+          {isAdmin && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <button
+                type="button"
+                className="btn btn-danger"
+                style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                onClick={handleClearAllTasks}
+              >
+                <Trash2 size={14} />
+                <span>Clear all tasks</span>
+              </button>
+            </div>
+          )}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', background: 'var(--bg-secondary)', padding: '0.25rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
             <button
               type="button"
@@ -447,6 +528,14 @@ export function Calendar({
               onClick={() => setViewMode('day')}
             >
               Day
+            </button>
+            <button
+              type="button"
+              className={`btn ${viewMode === 'summary' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ padding: '0.35rem 0.7rem', fontSize: '0.82rem' }}
+              onClick={() => setViewMode('summary')}
+            >
+              Daily Summary
             </button>
           </div>
 
@@ -680,8 +769,16 @@ export function Calendar({
                         {cell.day}
                       </span>
                       {dayEvents.length > 0 && (
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
-                          {dayEvents.length}
+                        <span style={{
+                          fontSize: '0.68rem',
+                          color: 'var(--text-secondary)',
+                          fontWeight: 600,
+                          background: 'var(--bg-muted, #f1f5f9)',
+                          border: '1px solid var(--border, #e2e8f0)',
+                          padding: '0.08rem 0.4rem',
+                          borderRadius: '999px'
+                        }}>
+                          {dayEvents.length} {dayEvents.length === 1 ? 'task' : 'tasks'}
                         </span>
                       )}
                     </div>
@@ -712,6 +809,8 @@ export function Calendar({
                               border: `1px solid ${p.border}`,
                               fontSize: '0.74rem',
                               fontWeight: 600,
+                              lineHeight: 1.25,
+                              flexShrink: 0,
                               cursor: 'pointer',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
@@ -914,6 +1013,290 @@ export function Calendar({
                   })}
                 </tbody>
               </table>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Today Summary View */}
+      {!loading && viewMode === 'summary' && (() => {
+        const dayCalendarWorks = eventsByDate[summaryDate] || [];
+        const acgReports = summaryData?.acgReports || [];
+        const grievanceResolutions = summaryData?.grievanceResolutions || [];
+        const enteredClients = summaryData?.enteredClients || [];
+        const collegeVisits = summaryData?.collegeVisits || [];
+        const redemptions = summaryData?.redemptions || [];
+
+        const statCards = [
+          {
+            label: 'ACG Details Logged',
+            value: acgReports.length + grievanceResolutions.length,
+            sub: `${acgReports.length} report(s) · ${grievanceResolutions.length} grievance(s)`,
+            icon: FileText,
+            color: '#2563eb',
+            bg: '#eff6ff',
+            border: '#bfdbfe'
+          },
+          {
+            label: 'Entered Clients',
+            value: enteredClients.length,
+            sub: 'New clients added',
+            icon: Users,
+            color: '#059669',
+            bg: '#ecfdf5',
+            border: '#a7f3d0'
+          },
+          {
+            label: 'Calendar Works',
+            value: dayCalendarWorks.length,
+            sub: 'Scheduled events',
+            icon: CalendarIcon,
+            color: '#7c3aed',
+            bg: '#f5f3ff',
+            border: '#ddd6fe'
+          },
+          {
+            label: 'College Visits',
+            value: collegeVisits.length,
+            sub: 'Active visits',
+            icon: MapPin,
+            color: '#d97706',
+            bg: '#fffbeb',
+            border: '#fde68a'
+          },
+          {
+            label: 'Redemptions',
+            value: redemptions.length,
+            sub: 'Reward redemptions',
+            icon: Award,
+            color: '#db2777',
+            bg: '#fdf2f8',
+            border: '#fbcfe8'
+          }
+        ];
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '0.5rem' }}>
+            {/* Summary Controls */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', padding: '0.75rem 1rem', background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: '10px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Daily Activity Summary — {summaryDate}
+                </h3>
+                <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  Consolidated report of ACG logs, entered clients, calendar works, college visits, and redemptions.
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <input
+                  type="date"
+                  value={summaryDate}
+                  onChange={(e) => setSummaryDate(e.target.value || todayKey)}
+                  style={{ padding: '0.38rem 0.6rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ padding: '0.38rem 0.7rem', fontSize: '0.82rem' }}
+                  onClick={() => setSummaryDate(todayKey)}
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ padding: '0.38rem 0.7rem', fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                  onClick={() => loadTodaySummary(summaryDate)}
+                  disabled={summaryLoading}
+                >
+                  <RefreshCw size={14} />
+                  {summaryLoading ? 'Loading...' : 'Refresh'}
+                </button>
+              </div>
+            </div>
+
+            {summaryError && (
+              <div style={{ padding: '0.75rem 1rem', borderRadius: '8px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: '0.88rem' }}>
+                {summaryError}
+              </div>
+            )}
+
+            {/* Stat Cards removed */}
+
+            {/* 1. ACG Details Logged */}
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1rem' }}>
+              <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <FileText size={16} color="#2563eb" /> ACG Details Logged ({acgReports.length} reports, {grievanceResolutions.length} grievance updates)
+              </h4>
+              {acgReports.length === 0 && grievanceResolutions.length === 0 ? (
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>No ACG details logged for {summaryDate}.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {acgReports.length > 0 && (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table style={{ width: '100%', minWidth: '680px', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+                        <thead>
+                          <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)' }}>
+                            <th style={{ textAlign: 'left', padding: '0.5rem 0.65rem' }}>Client</th>
+                            <th style={{ textAlign: 'left', padding: '0.5rem 0.65rem' }}>Faculty</th>
+                            <th style={{ textAlign: 'left', padding: '0.5rem 0.65rem' }}>Activities (Y1–Y4)</th>
+                            <th style={{ textAlign: 'left', padding: '0.5rem 0.65rem' }}>Calendar</th>
+                            <th style={{ textAlign: 'left', padding: '0.5rem 0.65rem' }}>Grievance</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {acgReports.map((row, idx) => (
+                            <tr key={`${row.reportId}-${row.clientName}-${idx}`} style={{ borderBottom: '1px solid var(--border)' }}>
+                              <td style={{ padding: '0.5rem 0.65rem', fontWeight: 600 }}>{row.clientName}</td>
+                              <td style={{ padding: '0.5rem 0.65rem' }}>{row.facultyName || row.facultyId}</td>
+                              <td style={{ padding: '0.5rem 0.65rem' }}>
+                                {[
+                                  row.actY1Status && `Y1: ${row.actY1Status}`,
+                                  row.actY2Status && `Y2: ${row.actY2Status}`,
+                                  row.actY3Status && `Y3: ${row.actY3Status}`,
+                                  row.actY4Status && `Y4: ${row.actY4Status}`
+                                ].filter(Boolean).join(' | ') || '—'}
+                              </td>
+                              <td style={{ padding: '0.5rem 0.65rem' }}>
+                                {row.calendarStatus || '—'}{row.calendarRemarks ? ` (${row.calendarRemarks})` : ''}
+                              </td>
+                              <td style={{ padding: '0.5rem 0.65rem' }}>
+                                {row.grievanceStatus || '—'}{row.grievance ? ` (${row.grievance})` : ''}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {grievanceResolutions.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Grievance Resolutions:</div>
+                      {grievanceResolutions.map((g) => (
+                        <div key={g.id} style={{ padding: '0.5rem 0.75rem', borderRadius: '6px', background: 'var(--bg-secondary)', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          <span><strong>{g.clientName}</strong> — Status: <strong>{g.status}</strong>{g.remarks ? ` · ${g.remarks}` : ''}</span>
+                          <span style={{ color: 'var(--text-secondary)' }}>By {g.updatedBy || 'System'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 2. Entered Clients moved below Redemptions */}
+
+            {/* 3. Calendar Works removed */}
+
+            {/* 4. College Visits (Inbound, Outbound, Call History) */}
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <MapPin size={16} color="#d97706" /> College Visits &amp; Call History ({collegeVisits.length + summaryCallHistory.length})
+              </h4>
+
+              {(() => {
+                const inboundVisits = collegeVisits.filter((v) => (v.visitType || '').toLowerCase() === 'inbound');
+                const outboundVisits = collegeVisits.filter((v) => (v.visitType || '').toLowerCase() === 'outbound');
+                const otherVisits = collegeVisits.filter((v) => {
+                  const t = (v.visitType || '').toLowerCase();
+                  return t !== 'inbound' && t !== 'outbound';
+                });
+
+                const renderVisitGroup = (title, items, emptyText) => (
+                  <div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                      {title} ({items.length})
+                    </div>
+                    {items.length === 0 ? (
+                      <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{emptyText}</p>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.6rem' }}>
+                        {items.map((v) => (
+                          <div key={v.id} style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border)', fontSize: '0.82rem' }}>
+                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{v.collegeName}</div>
+                            <div style={{ color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                              {v.visitType || 'Visit'} · {v.startDate}{v.endDate && v.endDate !== v.startDate ? ` to ${v.endDate}` : ''}
+                              {v.training ? ` · ${v.training}` : ''}
+                            </div>
+                            {v.details && <div style={{ marginTop: '0.25rem', color: 'var(--text-primary)' }}>{v.details}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+
+                return (
+                  <>
+                    {renderVisitGroup('Inbound Visits', inboundVisits, `No inbound visits on ${summaryDate}.`)}
+                    {renderVisitGroup('Outbound Visits', outboundVisits, `No outbound visits on ${summaryDate}.`)}
+                    {otherVisits.length > 0 && renderVisitGroup('Other Visits', otherVisits, '')}
+                    <div>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+                        Call History ({summaryCallHistory.length})
+                      </div>
+                      {summaryCallHistory.length === 0 ? (
+                        <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>No call history logged on {summaryDate}.</p>
+                      ) : (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.6rem' }}>
+                          {summaryCallHistory.map((c) => (
+                            <div key={c.id} style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border)', fontSize: '0.82rem' }}>
+                              <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{c.collegeName || 'Client Call'}</div>
+                              <div style={{ color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                                {c.spocName ? `${c.spocName} · ` : ''}{c.outcome || c.status || 'Logged'}
+                              </div>
+                              {(c.notes || c.remarks) && (
+                                <div style={{ marginTop: '0.25rem', color: 'var(--text-primary)' }}>{c.notes || c.remarks}</div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* 5. Redemptions */}
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1rem' }}>
+              <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Award size={16} color="#db2777" /> Redemptions ({redemptions.length})
+              </h4>
+              {redemptions.length === 0 ? (
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>No redemptions recorded on {summaryDate}.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {redemptions.map((r, idx) => (
+                    <div key={`${r.clientName}-${r.year}-${idx}`} style={{ padding: '0.6rem 0.85rem', borderRadius: '8px', background: '#fdf2f8', border: '1px solid #fbcfe8', fontSize: '0.82rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <span>
+                        <strong>{r.clientName}</strong> (Year {r.year})
+                        {r.ip1Redeemed ? ' · IP1 Redeemed' : ''}
+                        {r.ip2Redeemed ? ' · IP2 Redeemed' : ''}
+                      </span>
+                      <span style={{ color: '#9d174d' }}>{r.remarks || 'Redeemed'}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Entered Clients */}
+            <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1rem' }}>
+              <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Users size={16} color="#059669" /> Entered Clients ({enteredClients.length})
+              </h4>
+              {enteredClients.length === 0 ? (
+                <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>No new clients entered on {summaryDate}.</p>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  {enteredClients.map((c) => (
+                    <span key={c.id} style={{ padding: '0.35rem 0.75rem', borderRadius: '999px', background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: '0.82rem', fontWeight: 600 }}>
+                      {c.name}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         );

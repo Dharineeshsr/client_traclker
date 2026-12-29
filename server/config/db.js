@@ -95,6 +95,11 @@ async function initTables() {
       CREATE TABLE IF NOT EXISTS clients (
         id INT AUTO_INCREMENT PRIMARY KEY,
         name VARCHAR(120) NOT NULL UNIQUE,
+        spoc_name VARCHAR(120) NULL DEFAULT '',
+        spoc_designation VARCHAR(120) NULL DEFAULT '',
+        spoc_email VARCHAR(160) NULL DEFAULT '',
+        spoc_phone VARCHAR(40) NULL DEFAULT '',
+        spoc_alt_phone VARCHAR(40) NULL DEFAULT '',
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_client_name (name)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
@@ -220,6 +225,12 @@ async function initTables() {
     `);
 
     // 2. Column migrations for existing databases
+    await ensureColumn("clients", "spoc_name", "VARCHAR(120) NULL DEFAULT '' AFTER name");
+    await ensureColumn("clients", "spoc_designation", "VARCHAR(120) NULL DEFAULT '' AFTER spoc_name");
+    await ensureColumn("clients", "spoc_email", "VARCHAR(160) NULL DEFAULT '' AFTER spoc_designation");
+    await ensureColumn("clients", "spoc_phone", "VARCHAR(40) NULL DEFAULT '' AFTER spoc_email");
+    await ensureColumn("clients", "spoc_alt_phone", "VARCHAR(40) NULL DEFAULT '' AFTER spoc_phone");
+
     await ensureColumn("report_clients", "act_y4_status", "VARCHAR(50) NULL DEFAULT '' AFTER act_y3_remarks");
     await ensureColumn("report_clients", "act_y4_remarks", "TEXT NULL AFTER act_y4_status");
 
@@ -463,6 +474,32 @@ async function initTables() {
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `).catch(() => {});
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS client_rewards (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        client_name VARCHAR(120) NOT NULL,
+        year TINYINT NOT NULL,
+        ip1_redemption_date DATE NULL,
+        ip2_redemption_date DATE NULL,
+        remarks TEXT NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_client_year (client_name, year),
+        INDEX idx_rewards_client (client_name)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
+    await pool.query(`
+      ALTER TABLE client_rewards ADD COLUMN remarks TEXT NULL
+    `).catch(() => {});
+
+    await pool.query(`
+      ALTER TABLE client_rewards ADD COLUMN ip1_redeemed TINYINT(1) NOT NULL DEFAULT 0
+    `).catch(() => {});
+
+    await pool.query(`
+      ALTER TABLE client_rewards ADD COLUMN ip2_redeemed TINYINT(1) NOT NULL DEFAULT 0
     `).catch(() => {});
 
     await pool.query(`

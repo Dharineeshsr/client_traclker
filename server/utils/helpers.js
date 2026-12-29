@@ -47,11 +47,6 @@ async function ensureDefaultClientFolders(colleges = [], { parentId = "", create
 }
 
 
-async function syncToGoogleSheet(payload) {
-  // No-op: Data is kept purely in the MySQL database
-  return;
-}
-
 function safeJsonParse(val, fallback) {
   if (!val) return fallback;
   if (typeof val === "object") return val;
@@ -109,7 +104,6 @@ async function createNotification({
 module.exports = {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
-  syncToGoogleSheet,
   safeJsonParse,
   countMarkedStudents,
   createNotification,

@@ -66,8 +66,68 @@ export function CollegeVisits({
   const [training, setTraining] = useState('');
   const [strength, setStrength] = useState('');
   const [details, setDetails] = useState('');
-  const [documentName, setDocumentName] = useState('');
-  const [documentUrl, setDocumentUrl] = useState('');
+  const [documents, setDocuments] = useState([]);
+
+  const parseDocuments = (docUrl, docName) => {
+    if (!docUrl) return [];
+    if (typeof docUrl === 'string' && docUrl.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(docUrl);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((d) => d && d.url).map((d) => ({ name: d.name || 'Document', url: d.url }));
+        }
+      } catch {
+        // Fallback to single document
+      }
+    }
+    return [{ name: docName || 'Document', url: docUrl }];
+  };
+
+  const serializeDocuments = (docs) => {
+    if (!docs || docs.length === 0) return { documentName: '', documentUrl: '' };
+    if (docs.length === 1) {
+      return {
+        documentName: (docs[0].name || 'Document').slice(0, 255),
+        documentUrl: docs[0].url
+      };
+    }
+    return {
+      documentName: docs.map((d) => d.name || 'Document').join(', ').slice(0, 255),
+      documentUrl: JSON.stringify(docs)
+    };
+  };
+
+  const handleFilesSelected = (fileList, currentDocs, onUpdate) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    const validFiles = [];
+    for (const file of files) {
+      if (file.size > 12 * 1024 * 1024) {
+        alert(`File "${file.name}" exceeds 12MB limit and was skipped.`);
+      } else {
+        validFiles.push(file);
+      }
+    }
+    if (validFiles.length === 0) return;
+
+    Promise.all(
+      validFiles.map(
+        (file) =>
+          new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (evt) => resolve({ name: file.name, url: evt.target.result });
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(file);
+          })
+      )
+    ).then((results) => {
+      const added = results.filter(Boolean);
+      if (added.length > 0) {
+        onUpdate([...currentDocs, ...added]);
+      }
+    });
+  };
 
   // Automatically calculate duration from startDate and endDate
   useEffect(() => {
@@ -110,8 +170,7 @@ export function CollegeVisits({
       training: item.training || '',
       strength: item.strength || '',
       details: item.details || '',
-      documentName: item.documentName || '',
-      documentUrl: item.documentUrl || ''
+      documents: parseDocuments(item.documentUrl, item.documentName)
     });
   };
 
@@ -136,8 +195,7 @@ export function CollegeVisits({
       training: editingItem.training.trim(),
       strength: editingItem.strength.trim(),
       details: editingItem.details.trim(),
-      documentName: editingItem.documentName || '',
-      documentUrl: editingItem.documentUrl || ''
+      ...serializeDocuments(editingItem.documents)
     });
 
     setEditingItem(null);
@@ -210,8 +268,7 @@ export function CollegeVisits({
       training: training.trim(),
       strength: strength.trim(),
       details: details.trim(),
-      documentName: documentName || '',
-      documentUrl: documentUrl || ''
+      ...serializeDocuments(documents)
     };
 
     onSaveVisit(newRow);
@@ -225,8 +282,7 @@ export function CollegeVisits({
     setTraining('');
     setStrength('');
     setDetails('');
-    setDocumentName('');
-    setDocumentUrl('');
+    setDocuments([]);
   };
 
   const handleExportExcel = () => {
@@ -364,6 +420,17 @@ export function CollegeVisits({
             <span className="badge-count">{otherFacultyRows.length}</span>
           </button>
         )}
+        {isPagePermitted('visits_call_history') && (
+          <button
+            type="button"
+            className={`training-tab-btn ${subTab === 'call_history' ? 'active' : ''}`}
+            onClick={() => handleTabChange('call_history')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <Phone size={15} />
+            <span>Call History</span>
+          </button>
+        )}
         {isPagePermitted('visits_notes') && (
           <button
             type="button"
@@ -378,24 +445,15 @@ export function CollegeVisits({
             </span>
           </button>
         )}
-        <button
-          type="button"
-          className={`training-tab-btn ${subTab === 'call_history' ? 'active' : ''}`}
-          onClick={() => handleTabChange('call_history')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-        >
-          <Phone size={15} />
-          <span>Call History</span>
-        </button>
       </div>
 
       {subTab === 'call_history' ? (
         <CallHistory
           allColleges={allColleges}
           currentUser={currentUser}
-          canCreate={isAdmin || isPageActionAllowed('visits', 'create')}
-          canUpdate={isAdmin || isPageActionAllowed('visits', 'update')}
-          canDelete={isAdmin || isPageActionAllowed('visits', 'delete')}
+          canCreate={isAdmin || isPageActionAllowed('visits_call_history', 'create')}
+          canUpdate={isAdmin || isPageActionAllowed('visits_call_history', 'update')}
+          canDelete={isAdmin || isPageActionAllowed('visits_call_history', 'delete')}
         />
       ) : subTab === 'notes_docs' ? (
         <VisitNotesDocuments
@@ -596,41 +654,27 @@ export function CollegeVisits({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <input
                 type="file"
-                accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.xlsx,.xls,.txt"
+                multiple
                 onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  if (file.size > 12 * 1024 * 1024) {
-                    alert('File size exceeds 12MB limit.');
-                    e.target.value = '';
-                    return;
-                  }
-                  const reader = new FileReader();
-                  reader.onload = (evt) => {
-                    setDocumentUrl(evt.target.result);
-                    setDocumentName(file.name);
-                  };
-                  reader.readAsDataURL(file);
+                  handleFilesSelected(e.target.files, documents, setDocuments);
+                  e.target.value = '';
                 }}
                 style={{ fontSize: '0.85rem' }}
               />
-              {documentName && (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: '#eff6ff', color: '#1d4ed8', padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.82rem' }}>
+              {documents.map((doc, idx) => (
+                <div key={`${doc.name}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: '#eff6ff', color: '#1d4ed8', padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.82rem' }}>
                   <FileText size={13} />
-                  <span>{documentName}</span>
+                  <span>{doc.name}</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setDocumentName('');
-                      setDocumentUrl('');
-                    }}
+                    onClick={() => setDocuments(documents.filter((_, i) => i !== idx))}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: '#ef4444', marginLeft: '4px' }}
                     title="Remove document"
                   >
                     <X size={13} />
                   </button>
                 </div>
-              )}
+              ))}
             </div>
           </div>
           <button type="submit" className="btn btn-primary" style={{ height: '38px' }}>
@@ -730,24 +774,33 @@ export function CollegeVisits({
                         {v.details || '—'}
                       </td>
                       <td>
-                        {v.documentUrl ? (
-                          <a
-                            href={v.documentUrl}
-                            download={v.documentName || 'Document'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn btn-ghost btn-sm"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary)', padding: '0.2rem 0.4rem', fontSize: '0.78rem' }}
-                            title={`Download / View ${v.documentName || 'Document'}`}
-                          >
-                            <FileText size={13} />
-                            <span style={{ maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {v.documentName || 'Doc'}
-                            </span>
-                          </a>
-                        ) : (
-                          <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>—</span>
-                        )}
+                        {(() => {
+                          const docs = parseDocuments(v.documentUrl, v.documentName);
+                          if (docs.length === 0) {
+                            return <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>—</span>;
+                          }
+                          return (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                              {docs.map((doc, idx) => (
+                                <a
+                                  key={`${doc.name}-${idx}`}
+                                  href={doc.url}
+                                  download={doc.name || 'Document'}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-ghost btn-sm"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary)', padding: '0.2rem 0.4rem', fontSize: '0.78rem', width: 'fit-content' }}
+                                  title={`Download / View ${doc.name || 'Document'}`}
+                                >
+                                  <FileText size={13} />
+                                  <span style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {doc.name || 'Doc'}
+                                  </span>
+                                </a>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </td>
                       {(canUpdateCurrentVisitTab || canDeleteCurrentVisitTab) && (
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -949,38 +1002,25 @@ export function CollegeVisits({
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
                     <input
                       type="file"
-                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.xlsx,.xls,.txt"
+                      multiple
                       onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (file.size > 12 * 1024 * 1024) {
-                          alert('File size exceeds 12MB limit.');
-                          e.target.value = '';
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = (evt) => {
-                          setEditingItem({
-                            ...editingItem,
-                            documentUrl: evt.target.result,
-                            documentName: file.name
-                          });
-                        };
-                        reader.readAsDataURL(file);
+                        handleFilesSelected(e.target.files, editingItem.documents || [], (updatedDocs) => {
+                          setEditingItem((prev) => (prev ? { ...prev, documents: updatedDocs } : prev));
+                        });
+                        e.target.value = '';
                       }}
                       style={{ fontSize: '0.85rem' }}
                     />
-                    {editingItem.documentName && (
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: '#eff6ff', color: '#1d4ed8', padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.82rem' }}>
+                    {(editingItem.documents || []).map((doc, idx) => (
+                      <div key={`${doc.name}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', background: '#eff6ff', color: '#1d4ed8', padding: '0.2rem 0.5rem', borderRadius: '4px', fontSize: '0.82rem' }}>
                         <FileText size={13} />
-                        <span>{editingItem.documentName}</span>
+                        <span>{doc.name}</span>
                         <button
                           type="button"
                           onClick={() => {
                             setEditingItem({
                               ...editingItem,
-                              documentName: '',
-                              documentUrl: ''
+                              documents: (editingItem.documents || []).filter((_, i) => i !== idx)
                             });
                           }}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: '#ef4444', marginLeft: '4px' }}
@@ -989,7 +1029,7 @@ export function CollegeVisits({
                           <X size={13} />
                         </button>
                       </div>
-                    )}
+                    ))}
                   </div>
                 </div>
               </div>

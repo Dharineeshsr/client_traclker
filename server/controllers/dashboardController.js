@@ -2,7 +2,6 @@ const { pool } = require("../config/db");
 const {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
-  syncToGoogleSheet,
   safeJsonParse,
   countMarkedStudents,
   createNotification,
@@ -295,18 +294,6 @@ async function postReports(req, res) {
       }
     }
 
-    // Dual Sync: Save directly into Google Sheet
-    syncToGoogleSheet({
-      action: "saveReport",
-      report: {
-        id: actualReportId,
-        facultyId: report.facultyId,
-        date: reportDate,
-        clients: report.clients
-      },
-      faculty: faculty || {}
-    });
-
     res.json({ ok: true, reportId: actualReportId });
   } catch (err) {
     await conn.rollback();
@@ -335,23 +322,116 @@ async function postGrievancesResolve(req, res) {
       [id, clientName, reportDate, status || "not_solved", remarks || "", updatedBy || ""]
     );
 
-    // Sync grievance resolution update to Google Sheet
-    syncToGoogleSheet({
-      action: "saveGrievanceResolution",
-      resolution: {
-        id,
-        clientName,
-        reportDate,
-        status: status || "not_solved",
-        remarks: remarks || "",
-        updatedBy: updatedBy || "",
-        updatedAt: new Date().toISOString()
-      }
-    });
-
     res.json({ ok: true, id });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
+  }
+}
+
+async function deleteReport(req, res) {
+  const { id } = req.params;
+  if (!id) {
+    return res.status(400).json({ ok: false, error: "Missing report id" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query("DELETE FROM report_clients WHERE report_id = ?", [id]);
+    const [result] = await conn.query("DELETE FROM reports WHERE id = ?", [id]);
+    await conn.commit();
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ ok: false, error: "Report not found" });
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    await conn.rollback();
+    res.status(500).json({ ok: false, error: err.message });
+  } finally {
+    conn.release();
+  }
+}
+
+async function deleteGrievance(req, res) {
+  const { reportId, clientName, reportDate } = req.body || {};
+  if (!reportId || !clientName) {
+    return res.status(400).json({ ok: false, error: "Missing reportId or clientName" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query(
+      "UPDATE report_clients SET grievance = '', grievance_status = '' WHERE report_id = ? AND client_name = ?",
+      [reportId, clientName]
+    );
+    if (reportDate) {
+      await conn.query(
+        "DELETE FROM grievance_resolutions WHERE client_name = ? AND report_date = ?",
+        [clientName, reportDate]
+      );
+    }
+    await conn.commit();
+    res.json({ ok: true });
+  } catch (err) {
+    await conn.rollback();
+    res.status(500).json({ ok: false, error: err.message });
+  } finally {
+    conn.release();
+  }
+}
+
+async function bulkDeleteReports(req, res) {
+  const { ids } = req.body || {};
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ ok: false, error: "No report ids provided" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query("DELETE FROM report_clients WHERE report_id IN (?)", [ids]);
+    const [result] = await conn.query("DELETE FROM reports WHERE id IN (?)", [ids]);
+    await conn.commit();
+    res.json({ ok: true, deletedCount: result.affectedRows });
+  } catch (err) {
+    await conn.rollback();
+    res.status(500).json({ ok: false, error: err.message });
+  } finally {
+    conn.release();
+  }
+}
+
+async function bulkDeleteGrievances(req, res) {
+  const { items } = req.body || {};
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ ok: false, error: "No grievances provided" });
+  }
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const item of items) {
+      if (!item?.reportId || !item?.clientName) continue;
+      await conn.query(
+        "UPDATE report_clients SET grievance = '', grievance_status = '' WHERE report_id = ? AND client_name = ?",
+        [item.reportId, item.clientName]
+      );
+      if (item.reportDate) {
+        await conn.query(
+          "DELETE FROM grievance_resolutions WHERE client_name = ? AND report_date = ?",
+          [item.clientName, item.reportDate]
+        );
+      }
+    }
+    await conn.commit();
+    res.json({ ok: true });
+  } catch (err) {
+    await conn.rollback();
+    res.status(500).json({ ok: false, error: err.message });
+  } finally {
+    conn.release();
   }
 }
 
@@ -362,6 +442,10 @@ async function postSyncTest(req, res) {
 module.exports = {
   getAll,
   postReports,
+  deleteReport,
+  bulkDeleteReports,
   postGrievancesResolve,
+  deleteGrievance,
+  bulkDeleteGrievances,
   postSyncTest,
 };

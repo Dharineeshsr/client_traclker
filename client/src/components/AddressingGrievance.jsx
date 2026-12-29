@@ -1,11 +1,30 @@
 import React, { useState } from 'react';
-import { AlertCircle, CheckCircle2, XCircle, MinusCircle, MessageSquare, Filter, Building2, Calendar, Search, Save, Check, Lock } from 'lucide-react';
+import { AlertCircle, CheckCircle2, XCircle, MinusCircle, Building2, Calendar, Save, Check, Lock, Trash2 } from 'lucide-react';
+
+function formatGrievanceTimestamp(isoStr) {
+  if (!isoStr) return '';
+  let normalized = String(isoStr).trim();
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?(\.\d+)?$/.test(normalized)) {
+    normalized = normalized.replace(' ', 'T') + 'Z';
+  }
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString([], {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
 
 export function AddressingGrievance({
   reports = [],
   users = [],
   resolutions = [],
   onSaveResolution,
+  onDeleteGrievance,
+  onBulkDeleteGrievances,
   currentUser = null,
   canEdit = true
 }) {
@@ -13,6 +32,7 @@ export function AddressingGrievance({
   const [filterDate, setFilterDate] = useState('');
   const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'solved' | 'not_solved' | 'skipped'
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState([]);
 
   // Map of existing resolutions by `clientName__reportDate`
   const resolutionMap = {};
@@ -204,6 +224,24 @@ export function AddressingGrievance({
       </div>
 
       {/* Grievances List Table */}
+      {canEdit && onBulkDeleteGrievances && selectedIds.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.6rem' }}>
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            onClick={() => {
+              const selectedItems = filteredItems.filter((item) => selectedIds.includes(item.id));
+              onBulkDeleteGrievances(selectedItems);
+              setSelectedIds([]);
+            }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <Trash2 size={13} />
+            <span>Delete Selected ({selectedIds.length})</span>
+          </button>
+        </div>
+      )}
+
       <div className="table-wrap">
         {filteredItems.length === 0 ? (
           <div className="empty-state" style={{ padding: '2rem', textAlign: 'center' }}>
@@ -213,6 +251,26 @@ export function AddressingGrievance({
           <table className="checklist-table">
             <thead>
               <tr>
+                {canEdit && onBulkDeleteGrievances && (
+                  <th style={{ width: '36px', textAlign: 'center' }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all grievances"
+                      checked={
+                        filteredItems.length > 0 &&
+                        filteredItems.every((item) => selectedIds.includes(item.id))
+                      }
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedIds(filteredItems.map((item) => item.id));
+                        } else {
+                          setSelectedIds([]);
+                        }
+                      }}
+                      style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                    />
+                  </th>
+                )}
                 <th style={{ width: '110px' }}>Date</th>
                 <th style={{ width: '140px' }}>College Name</th>
                 <th style={{ width: '140px' }}>Reported By</th>
@@ -230,6 +288,23 @@ export function AddressingGrievance({
 
                 return (
                   <tr key={item.id} style={{ verticalAlign: 'top', background: isItemLocked ? '#fafafa' : 'transparent' }}>
+                    {canEdit && onBulkDeleteGrievances && (
+                      <td style={{ textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select grievance for ${item.collegeName}`}
+                          checked={selectedIds.includes(item.id)}
+                          onChange={() =>
+                            setSelectedIds((prev) =>
+                              prev.includes(item.id)
+                                ? prev.filter((id) => id !== item.id)
+                                : [...prev, item.id]
+                            )
+                          }
+                          style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                        />
+                      </td>
+                    )}
                     <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                         <Calendar size={13} className="muted" />
@@ -336,6 +411,7 @@ export function AddressingGrievance({
                         {item.updatedBy && (
                           <span className="muted small-text" style={{ fontSize: '0.72rem' }}>
                             Updated by {item.updatedBy}
+                            {item.updatedAt ? ` · ${formatGrievanceTimestamp(item.updatedAt)}` : ''}
                           </span>
                         )}
                       </div>
@@ -375,51 +451,91 @@ export function AddressingGrievance({
                             View Only
                           </span>
                         ) : isItemLocked ? (
-                          <div
-                            style={{
-                              alignSelf: 'flex-end',
-                              fontSize: '0.75rem',
-                              color: '#059669',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              fontWeight: 600,
-                              padding: '0.2rem 0.4rem',
-                              background: '#ecfdf5',
-                              borderRadius: '4px',
-                              border: '1px solid #a7f3d0'
-                            }}
-                          >
-                            <Lock size={12} />
-                            <span>Saved &amp; Locked</span>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.4rem' }}>
+                            <div
+                              style={{
+                                fontSize: '0.75rem',
+                                color: '#059669',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.3rem',
+                                fontWeight: 600,
+                                padding: '0.2rem 0.4rem',
+                                background: '#ecfdf5',
+                                borderRadius: '4px',
+                                border: '1px solid #a7f3d0'
+                              }}
+                            >
+                              <Lock size={12} />
+                              <span>Saved &amp; Locked</span>
+                            </div>
+                            {onDeleteGrievance && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => onDeleteGrievance(item)}
+                                title="Delete grievance"
+                                style={{
+                                  fontSize: '0.78rem',
+                                  padding: '0.25rem 0.5rem',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.25rem',
+                                  color: '#dc2626'
+                                }}
+                              >
+                                <Trash2 size={13} />
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => handleSaveEntry(item)}
-                            style={{
-                              alignSelf: 'flex-end',
-                              fontSize: '0.78rem',
-                              padding: '0.3rem 0.75rem',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem',
-                              borderRadius: '6px'
-                            }}
-                          >
-                            {savedSuccessId === item.id ? (
-                              <>
-                                <Check size={13} />
-                                <span>Saved</span>
-                              </>
-                            ) : (
-                              <>
-                                <Save size={13} />
-                                <span>Save</span>
-                              </>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.4rem' }}>
+                            {onDeleteGrievance && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => onDeleteGrievance(item)}
+                                title="Delete grievance"
+                                style={{
+                                  fontSize: '0.78rem',
+                                  padding: '0.3rem 0.55rem',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.25rem',
+                                  color: '#dc2626'
+                                }}
+                              >
+                                <Trash2 size={13} />
+                                <span>Delete</span>
+                              </button>
                             )}
-                          </button>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => handleSaveEntry(item)}
+                              style={{
+                                fontSize: '0.78rem',
+                                padding: '0.3rem 0.75rem',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                borderRadius: '6px'
+                              }}
+                            >
+                              {savedSuccessId === item.id ? (
+                                <>
+                                  <Check size={13} />
+                                  <span>Saved</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Save size={13} />
+                                  <span>Save</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
                         )}
                       </div>
                     </td>

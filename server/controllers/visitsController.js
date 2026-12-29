@@ -2,7 +2,6 @@ const { pool } = require("../config/db");
 const {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
-  syncToGoogleSheet,
   safeJsonParse,
   countMarkedStudents,
   createNotification,
@@ -53,7 +52,6 @@ async function postVisits(req, res) {
       ]
     );
 
-    syncToGoogleSheet({ action: "saveVisitRow", visitRow });
 
     res.json({ ok: true });
   } catch (err) {
@@ -99,7 +97,6 @@ async function postVisitsBulk(req, res) {
       [values]
     );
 
-    syncToGoogleSheet({ action: "bulkSaveVisitRows", rows });
 
     res.json({ ok: true, count: rows.length });
   } catch (err) {
@@ -111,7 +108,6 @@ async function deleteVisitsId(req, res) {
   const { id } = req.params;
   try {
     await pool.query("DELETE FROM college_visits WHERE id = ?", [id]);
-    syncToGoogleSheet({ action: "deleteVisitRow", id });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -125,7 +121,6 @@ async function postVisitsBulkDelete(req, res) {
   }
   try {
     await pool.query("DELETE FROM college_visits WHERE id IN (?)", [ids]);
-    syncToGoogleSheet({ action: "bulkDeleteVisitRows", ids });
     res.json({ ok: true, count: ids.length });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

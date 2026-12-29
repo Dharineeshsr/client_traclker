@@ -40,11 +40,35 @@ export function MasterFilter({
   visitDriveItems = [],
   grievanceResolutions = [],
   navigatorTables = [],
-  initialClient = ''
+  initialClient = '',
+  showTrainingDetails = false
 }) {
   const [selectedClient, setSelectedClient] = useState(initialClient || allColleges[0] || '');
+  const norm = (s) => String(s || '').trim().toLowerCase();
   const [activeSection, setActiveSection] = useState('all'); // 'all' | 'acg' | 'trainings' | 'visits' | 'links'
-  const [acgMonthFilter, setAcgMonthFilter] = useState('');
+  const [allCallHistory, setAllCallHistory] = useState([]);
+  const [allRewards, setAllRewards] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch('/api/call-logs').then((r) => (r.ok ? r.json() : { logs: [] })).catch(() => ({ logs: [] })),
+      fetch('/api/rewards').then((r) => (r.ok ? r.json() : { rewards: [] })).catch(() => ({ rewards: [] }))
+    ]).then(([callData, rewardsData]) => {
+      if (!active) return;
+      const callList = Array.isArray(callData) ? callData : (callData?.logs || callData?.calls || callData?.data || []);
+      setAllCallHistory(callList);
+      setAllRewards(Array.isArray(rewardsData?.rewards) ? rewardsData.rewards : (Array.isArray(rewardsData) ? rewardsData : []));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const [insightsFilterMode, setInsightsFilterMode] = useState('month');
+  const [insightsFilterValue, setInsightsFilterValue] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
   const [copiedId, setCopiedId] = useState('');
   const [fileUrlCache, setFileUrlCache] = useState({});
   const [previewDoc, setPreviewDoc] = useState(null);
@@ -403,38 +427,86 @@ export function MasterFilter({
               <p style={{ margin: '0.35rem 0 0', color: '#64748b', fontSize: '0.92rem' }}>
                 Comprehensive profile report compiling ACG checklists, training sessions, visits, grievances &amp; cloud assets.
               </p>
+              {(() => {
+                let spoc = null;
+                try {
+                  const saved = localStorage.getItem('client_spocs_map');
+                  if (saved) {
+                    const map = JSON.parse(saved);
+                    spoc = map[selectedClient] || Object.entries(map).find(([k]) => norm(k) === norm(selectedClient))?.[1] || null;
+                  }
+                } catch {
+                  spoc = null;
+                }
+                if (!spoc || (!spoc.name && !spoc.designation && !spoc.email && !spoc.phone && !spoc.altPhone)) {
+                  return null;
+                }
+                return (
+                  <div
+                    style={{
+                      marginTop: '0.75rem',
+                      display: 'inline-flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: '0.65rem 1.1rem',
+                      padding: '0.5rem 0.85rem',
+                      borderRadius: '10px',
+                      background: 'rgba(255, 255, 255, 0.85)',
+                      border: '1px solid rgba(196, 181, 253, 0.55)',
+                      fontSize: '0.84rem',
+                      color: '#334155'
+                    }}
+                  >
+                    <span style={{ fontWeight: 700, color: '#4338ca' }}>SPOC:</span>
+                    {spoc.name && (
+                      <span>
+                        <strong>{spoc.name}</strong>
+                        {spoc.designation ? ` (${spoc.designation})` : ''}
+                      </span>
+                    )}
+                    {!spoc.name && spoc.designation && <span>{spoc.designation}</span>}
+                    {spoc.email && <span>Mail: <strong>{spoc.email}</strong></span>}
+                    {spoc.phone && <span>Phone: <strong>{spoc.phone}</strong></span>}
+                    {spoc.altPhone && <span>Alt: <strong>{spoc.altPhone}</strong></span>}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Quick Metrics Bar */}
             <div style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  background: 'rgba(255, 255, 255, 0.85)',
-                  border: '1px solid rgba(196, 181, 253, 0.5)',
-                  borderRadius: '14px',
-                  padding: '0.75rem 1.15rem',
-                  textAlign: 'center',
-                  minWidth: '95px',
-                  boxShadow: '0 2px 8px rgba(109, 40, 217, 0.05)'
-                }}
-              >
-                <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--primary)' }}>{clientData.trainings.length}</div>
-                <div style={{ fontSize: '0.74rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Trainings</div>
-              </div>
-              <div
-                style={{
-                  background: 'rgba(255, 255, 255, 0.85)',
-                  border: '1px solid rgba(196, 181, 253, 0.5)',
-                  borderRadius: '14px',
-                  padding: '0.75rem 1.15rem',
-                  textAlign: 'center',
-                  minWidth: '95px',
-                  boxShadow: '0 2px 8px rgba(109, 40, 217, 0.05)'
-                }}
-              >
-                <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--primary)' }}>{clientData.totalStudentsTrained}</div>
-                <div style={{ fontSize: '0.74rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Students</div>
-              </div>
+              {showTrainingDetails && (
+                <>
+                  <div
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.85)',
+                      border: '1px solid rgba(196, 181, 253, 0.5)',
+                      borderRadius: '14px',
+                      padding: '0.75rem 1.15rem',
+                      textAlign: 'center',
+                      minWidth: '95px',
+                      boxShadow: '0 2px 8px rgba(109, 40, 217, 0.05)'
+                    }}
+                  >
+                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--primary)' }}>{clientData.trainings.length}</div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Trainings</div>
+                  </div>
+                  <div
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.85)',
+                      border: '1px solid rgba(196, 181, 253, 0.5)',
+                      borderRadius: '14px',
+                      padding: '0.75rem 1.15rem',
+                      textAlign: 'center',
+                      minWidth: '95px',
+                      boxShadow: '0 2px 8px rgba(109, 40, 217, 0.05)'
+                    }}
+                  >
+                    <div style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--primary)' }}>{clientData.totalStudentsTrained}</div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.03em' }}>Students</div>
+                  </div>
+                </>
+              )}
               <div
                 style={{
                   background: 'rgba(255, 255, 255, 0.85)',
@@ -480,24 +552,32 @@ export function MasterFilter({
 
           {/* 1 & 2: ACG & Training Consolidated Summary Badges (Top Banner Metrics already presented) */}
 
-          {/* Insights & Analysis Bars for Selected College */}
+          {/* Merged Insights & Analysis Card for Selected College */}
           {(() => {
-            const monthlyAcgHistory = acgMonthFilter
-              ? clientData.acgHistory.filter((h) => (h.date || '').slice(0, 7) === acgMonthFilter)
-              : clientData.acgHistory;
-            const acgTotal = monthlyAcgHistory.length;
-            const actCompleted = monthlyAcgHistory.filter((h) => h.status === 'completed').length;
-            const actOngoing = monthlyAcgHistory.filter((h) => h.status === 'ongoing').length;
-            const calCompleted = monthlyAcgHistory.filter((h) => h.calendarStatus === 'completed').length;
-            const calOngoing = monthlyAcgHistory.filter((h) => h.calendarStatus === 'ongoing').length;
+            const matchesInsightsFilter = (dateStr) => {
+              if (!insightsFilterValue) return true;
+              const raw = String(dateStr || '');
+              return insightsFilterMode === 'month'
+                ? raw.slice(0, 7) === insightsFilterValue
+                : raw.slice(0, 10) === insightsFilterValue;
+            };
+
+            const filteredAcgHistory = clientData.acgHistory.filter((h) => matchesInsightsFilter(h.date));
+            const acgTotal = filteredAcgHistory.length;
+            const actCompleted = filteredAcgHistory.filter((h) => h.status === 'completed').length;
+            const actOngoing = filteredAcgHistory.filter((h) => h.status === 'ongoing').length;
+            const calCompleted = filteredAcgHistory.filter((h) => h.calendarStatus === 'completed').length;
+            const calOngoing = filteredAcgHistory.filter((h) => h.calendarStatus === 'ongoing').length;
             const actPct = acgTotal ? Math.round((actCompleted / acgTotal) * 100) : 0;
             const actOngoingPct = acgTotal ? Math.round((actOngoing / acgTotal) * 100) : 0;
             const calPct = acgTotal ? Math.round((calCompleted / acgTotal) * 100) : 0;
             const calOngoingPct = acgTotal ? Math.round((calOngoing / acgTotal) * 100) : 0;
 
-            const trTotal = clientData.trainings.length;
-            const trOnline = (clientData.onlineTrainings || []).length;
-            const trOffline = (clientData.offlineTrainings || []).length;
+            const filteredOnlineTrainings = (clientData.onlineTrainings || []).filter((t) => matchesInsightsFilter(t.date || t.startDate || t.createdAt));
+            const filteredOfflineTrainings = (clientData.offlineTrainings || []).filter((t) => matchesInsightsFilter(t.date || t.startDate || t.createdAt));
+            const trOnline = filteredOnlineTrainings.length;
+            const trOffline = filteredOfflineTrainings.length;
+            const trTotal = trOnline + trOffline;
 
             const acgBars = [
               { label: 'Activity Completed', value: actCompleted, pct: actPct, color: 'linear-gradient(180deg, #10b981, #059669)' },
@@ -506,160 +586,192 @@ export function MasterFilter({
               { label: 'Calendar Ongoing', value: calOngoing, pct: calOngoingPct, color: 'linear-gradient(180deg, #06b6d4, #0284c7)' }
             ];
 
-            const inboundVisits = (clientData.ourFacultyVisits || []).length;
-            const outboundVisits = (clientData.otherFacultyVisits || []).length;
+            const inboundVisits = (clientData.ourFacultyVisits || []).filter((v) => matchesInsightsFilter(v.visitDate || v.date || v.createdAt)).length;
+            const outboundVisits = (clientData.otherFacultyVisits || []).filter((v) => matchesInsightsFilter(v.visitDate || v.date || v.createdAt)).length;
 
             const maxTrMetric = Math.max(
               1,
-              trOffline,
-              trOnline,
+              ...(showTrainingDetails ? [trOffline, trOnline] : []),
               inboundVisits,
               outboundVisits
             );
             const trBars = [
-              { label: 'Offline Training', value: trOffline, color: 'linear-gradient(180deg, #8b5cf6, #7c3aed)' },
-              { label: 'Online Training', value: trOnline, color: 'linear-gradient(180deg, #06b6d4, #0284c7)' },
+              ...(showTrainingDetails
+                ? [
+                    { label: 'Offline Training', value: trOffline, color: 'linear-gradient(180deg, #8b5cf6, #7c3aed)' },
+                    { label: 'Online Training', value: trOnline, color: 'linear-gradient(180deg, #06b6d4, #0284c7)' }
+                  ]
+                : []),
               { label: 'Inbound Visit', value: inboundVisits, color: 'linear-gradient(180deg, #10b981, #059669)' },
               { label: 'Outbound Visit', value: outboundVisits, color: 'linear-gradient(180deg, #f97316, #ea580c)' }
             ];
 
             return (
               <div
+                className="card"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                  gap: '1rem',
+                  background: 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 55%, #f5f3ff 100%)',
+                  borderRadius: '12px',
+                  padding: '1rem 1.25rem',
+                  border: '1px solid #e0e7ff',
                   marginBottom: '1.25rem'
                 }}
               >
-                {/* ACG Bar Graph Card */}
-                <div className="card" style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%)', borderRadius: '12px', padding: '1rem 1.2rem', border: '1px solid #e0e7ff' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#312e81' }}>
-                      ACG Insights (Monthly)
-                    </h4>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <input
-                        type="month"
-                        value={acgMonthFilter}
-                        onChange={(e) => setAcgMonthFilter(e.target.value)}
-                        style={{ fontSize: '0.74rem', padding: '2px 6px', borderRadius: '6px', border: '1px solid #c7d2fe', background: '#fff' }}
-                        title="Filter ACG Insights by month"
-                      />
-                      {acgMonthFilter && (
-                        <button
-                          type="button"
-                          onClick={() => setAcgMonthFilter('')}
-                          style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '6px', border: '1px solid #c7d2fe', background: '#fff', cursor: 'pointer' }}
-                        >
-                          All
-                        </button>
-                      )}
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4f46e5', background: '#e0e7ff', padding: '2px 8px', borderRadius: '999px' }}>
-                        {acgTotal} Logs
-                      </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.95rem', gap: '0.65rem', flexWrap: 'wrap' }}>
+                  <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#312e81' }}>
+                    ACG &amp; {showTrainingDetails ? 'Training' : 'Visiting'} Insights
+                  </h4>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        background: '#e0e7ff',
+                        borderRadius: '7px',
+                        padding: '2px'
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (insightsFilterMode !== 'month') {
+                            const now = new Date();
+                            const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                            setInsightsFilterMode('month');
+                            setInsightsFilterValue((prev) => (prev ? prev.slice(0, 7) : currentMonth));
+                          }
+                        }}
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '5px',
+                          border: 'none',
+                          cursor: 'pointer',
+                          background: insightsFilterMode === 'month' ? '#ffffff' : 'transparent',
+                          color: insightsFilterMode === 'month' ? '#312e81' : '#4f46e5'
+                        }}
+                      >
+                        Month
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (insightsFilterMode !== 'date') {
+                            const now = new Date();
+                            const currentDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                            setInsightsFilterMode('date');
+                            setInsightsFilterValue(currentDate);
+                          }
+                        }}
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '5px',
+                          border: 'none',
+                          cursor: 'pointer',
+                          background: insightsFilterMode === 'date' ? '#ffffff' : 'transparent',
+                          color: insightsFilterMode === 'date' ? '#312e81' : '#4f46e5'
+                        }}
+                      >
+                        Date
+                      </button>
                     </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '130px', paddingTop: '1rem', borderBottom: '2px solid #cbd5e1', gap: '0.75rem' }}>
-                    {acgBars.map((b) => (
-                      <div key={b.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, height: '100%', justifyContent: 'flex-end' }}>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1e293b', marginBottom: '0.25rem' }}>
-                          {b.pct}%
-                        </span>
-                        <div
-                          title={`${b.label}: ${b.value}/${acgTotal} (${b.pct}%)`}
-                          style={{
-                            width: '36px',
-                            height: `${Math.max(b.pct, 4)}%`,
-                            background: b.color,
-                            borderRadius: '6px 6px 0 0',
-                            transition: 'height 0.35s ease'
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '0.4rem', fontSize: '0.74rem', fontWeight: 700, color: '#475569' }}>
-                    {acgBars.map((b) => (
-                      <span key={b.label} style={{ flex: 1, textAlign: 'center' }}>{b.label}</span>
-                    ))}
+                    <input
+                      type={insightsFilterMode}
+                      value={insightsFilterValue}
+                      onChange={(e) => setInsightsFilterValue(e.target.value)}
+                      style={{ fontSize: '0.74rem', padding: '3px 7px', borderRadius: '6px', border: '1px solid #c7d2fe', background: '#fff' }}
+                      title={`Filter insights by ${insightsFilterMode}`}
+                    />
+                    {insightsFilterValue && (
+                      <button
+                        type="button"
+                        onClick={() => setInsightsFilterValue('')}
+                        style={{ fontSize: '0.72rem', padding: '3px 8px', borderRadius: '6px', border: '1px solid #c7d2fe', background: '#fff', cursor: 'pointer', fontWeight: 600 }}
+                      >
+                        All
+                      </button>
+                    )}
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4f46e5', background: '#e0e7ff', padding: '2px 9px', borderRadius: '999px' }}>
+                      {acgTotal} Logs
+                    </span>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7c3aed', background: '#ede9fe', padding: '2px 9px', borderRadius: '999px' }}>
+                      {showTrainingDetails ? `${trTotal} Sessions` : `${inboundVisits + outboundVisits} Visits`}
+                    </span>
                   </div>
                 </div>
 
-                {/* Trainings & Activity Bar Graph Card */}
-                <div className="card" style={{ background: 'linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)', borderRadius: '12px', padding: '1rem 1.2rem', border: '1px solid #e9d5ff' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
-                    <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#581c87' }}>
-                      Trainings &amp; Activity
-                    </h4>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7c3aed', background: '#ede9fe', padding: '2px 8px', borderRadius: '999px' }}>
-                      {trTotal} Sessions
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '130px', paddingTop: '1rem', borderBottom: '2px solid #d8b4fe', gap: '0.5rem' }}>
-                    {trBars.map((b) => {
-                      const hPct = Math.round((b.value / maxTrMetric) * 100);
-                      return (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                    gap: '1.25rem',
+                    alignItems: 'end'
+                  }}
+                >
+                  {/* ACG Bars */}
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '130px', paddingTop: '1rem', borderBottom: '2px solid #cbd5e1', gap: '0.75rem' }}>
+                      {acgBars.map((b) => (
                         <div key={b.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, height: '100%', justifyContent: 'flex-end' }}>
-                          <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#3b0764', marginBottom: '0.25rem' }}>
-                            {b.value}
+                          <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1e293b', marginBottom: '0.25rem' }}>
+                            {b.pct}%
                           </span>
                           <div
-                            title={`${b.label}: ${b.value}`}
+                            title={`${b.label}: ${b.value}/${acgTotal} (${b.pct}%)`}
                             style={{
-                              width: '28px',
-                              height: `${Math.max(hPct, 4)}%`,
+                              width: '34px',
+                              height: `${Math.max(b.pct, 4)}%`,
                               background: b.color,
                               borderRadius: '6px 6px 0 0',
                               transition: 'height 0.35s ease'
                             }}
                           />
                         </div>
-                      );
-                    })}
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '0.4rem', fontSize: '0.73rem', fontWeight: 700, color: '#475569' }}>
+                      {acgBars.map((b) => (
+                        <span key={b.label} style={{ flex: 1, textAlign: 'center' }}>{b.label}</span>
+                      ))}
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '0.4rem', fontSize: '0.72rem', fontWeight: 700, color: '#581c87' }}>
-                    {trBars.map((b) => (
-                      <span key={b.label} style={{ flex: 1, textAlign: 'center' }}>{b.label}</span>
-                    ))}
+
+                  {/* Visiting / Training Bars */}
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '130px', paddingTop: '1rem', borderBottom: '2px solid #d8b4fe', gap: '0.5rem' }}>
+                      {trBars.map((b) => {
+                        const hPct = Math.round((b.value / maxTrMetric) * 100);
+                        return (
+                          <div key={b.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1, height: '100%', justifyContent: 'flex-end' }}>
+                            <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#3b0764', marginBottom: '0.25rem' }}>
+                              {b.value}
+                            </span>
+                            <div
+                              title={`${b.label}: ${b.value}`}
+                              style={{
+                                width: '30px',
+                                height: `${Math.max(hPct, 4)}%`,
+                                background: b.color,
+                                borderRadius: '6px 6px 0 0',
+                                transition: 'height 0.35s ease'
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-around', marginTop: '0.4rem', fontSize: '0.73rem', fontWeight: 700, color: '#581c87' }}>
+                      {trBars.map((b) => (
+                        <span key={b.label} style={{ flex: 1, textAlign: 'center' }}>{b.label}</span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
             );
           })()}
-
-          {/* Clean Section Tabs for Master Filter */}
-          <div
-            style={{
-              display: 'flex',
-              gap: '0.5rem',
-              flexWrap: 'wrap',
-              background: '#ffffff',
-              padding: '0.5rem 0.75rem',
-              borderRadius: '12px',
-              border: '1px solid #e2e8f0',
-              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-              marginBottom: '1.25rem'
-            }}
-          >
-            {[
-              { id: 'all', label: 'All Sections' },
-              { id: 'acg', label: `ACG & Grievances (${clientData.acgHistory.length + clientData.grievances.length})` },
-              { id: 'trainings', label: `Trainings (${clientData.trainings.length})` },
-              { id: 'visits', label: `Visits & Documents (${clientData.visits.length + clientData.collegeDocuments.length})` },
-              { id: 'links', label: `Links & Team (${clientData.navigatorLinks.length + clientData.assignedFaculties.length})` }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`training-tab-btn ${activeSection === tab.id ? 'active' : ''}`}
-                onClick={() => setActiveSection(tab.id)}
-                style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '0.84rem', fontWeight: 600 }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
 
           {/* Side Menu 3: ACG Details (Daily ACG Tracking History & Reported Grievances) */}
           {(activeSection === 'all' || activeSection === 'acg') && (
@@ -669,7 +781,7 @@ export function MasterFilter({
                   <div>
                     <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
                       <CalendarCheck size={19} style={{ color: 'var(--primary)' }} />
-                      ACG Details — Daily Tracking History ({clientData.acgHistory.length})
+                      ACG Details â€” Daily Tracking History ({clientData.acgHistory.length})
                     </h3>
                     <p className="muted small-text">Chronological history of 1st, 2nd, 3rd year activities, calendar &amp; status updates.</p>
                   </div>
@@ -697,7 +809,7 @@ export function MasterFilter({
                         {clientData.acgHistory.map((item, idx) => {
                           const y = item.activityYears || {};
                           const renderYear = (obj) => {
-                            if (!obj || !obj.status) return <span className="muted">—</span>;
+                            if (!obj || !obj.status) return <span className="muted">â€”</span>;
                             let badgeClass = 'badge-neutral';
                             let label = 'Not Initiated';
                             if (obj.status === 'completed') {
@@ -759,7 +871,7 @@ export function MasterFilter({
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="muted">—</span>
+                                  <span className="muted">â€”</span>
                                 )}
                               </td>
                               <td>
@@ -818,14 +930,14 @@ export function MasterFilter({
                             <td style={{ color: '#dc2626', fontWeight: 500, minWidth: '200px' }}>{g.grievance}</td>
                             <td style={{ whiteSpace: 'nowrap' }}>
                               {g.status === 'solved' ? (
-                                <span className="badge badge-success">✓ Solved</span>
+                                <span className="badge badge-success">âœ“ Solved</span>
                               ) : g.status === 'skipped' ? (
-                                <span className="badge badge-neutral">— Skipped</span>
+                                <span className="badge badge-neutral">â€” Skipped</span>
                               ) : (
-                                <span className="badge badge-danger">✗ Not Solved</span>
+                                <span className="badge badge-danger">âœ— Not Solved</span>
                               )}
                             </td>
-                            <td style={{ minWidth: '180px' }}>{g.remarks || '—'}</td>
+                            <td style={{ minWidth: '180px' }}>{g.remarks || 'â€”'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -837,7 +949,7 @@ export function MasterFilter({
           )}
 
           {/* Side Menu 4: Training Details (Online & Offline) */}
-          {(activeSection === 'all' || activeSection === 'trainings') && (
+          {showTrainingDetails && (activeSection === 'all' || activeSection === 'trainings') && (
             <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
               <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
                 <div>
@@ -878,14 +990,14 @@ export function MasterFilter({
                             </span>
                           </td>
                           <td style={{ whiteSpace: 'nowrap' }}>
-                            <strong>{t.startDate || (t.trainingType === 'online' ? t.duration : '—')}</strong> {t.endDate && t.endDate !== t.startDate ? `to ${t.endDate}` : ''}
+                            <strong>{t.startDate || (t.trainingType === 'online' ? t.duration : 'â€”')}</strong> {t.endDate && t.endDate !== t.startDate ? `to ${t.endDate}` : ''}
                           </td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{t.duration || '—'}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{t.time || '—'}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{t.year || '—'}</td>
-                          <td style={{ fontWeight: 600, minWidth: '180px' }}>{t.training || '—'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.duration || 'â€”'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.time || 'â€”'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.year || 'â€”'}</td>
+                          <td style={{ fontWeight: 600, minWidth: '180px' }}>{t.training || 'â€”'}</td>
                           <td style={{ whiteSpace: 'nowrap' }}>{t.strength || '0'}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{t.trainer || '—'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{t.trainer || 'â€”'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -906,7 +1018,7 @@ export function MasterFilter({
                       College Visits ({clientData.visits.length})
                     </h3>
                     <p className="muted small-text">
-                      Our Faculty ({clientData.ourFacultyVisits.length}) &amp; Other Faculty ({clientData.otherFacultyVisits.length}) visits to {selectedClient}.
+                      Inbound ({clientData.visits.filter((v) => (v.visitType || '').toLowerCase() === 'inbound').length}) &amp; Outbound ({clientData.visits.filter((v) => (v.visitType || '').toLowerCase() === 'outbound').length}) visits to {selectedClient}.
                     </p>
                   </div>
                   <span className="count-pill">{clientData.visits.length} Total Visits</span>
@@ -938,10 +1050,10 @@ export function MasterFilter({
                             <td style={{ whiteSpace: 'nowrap' }}>
                               <strong>{v.startDate}</strong> {v.endDate && v.endDate !== v.startDate ? `to ${v.endDate}` : ''}
                             </td>
-                            <td style={{ whiteSpace: 'nowrap' }}>{v.duration || '—'}</td>
-                            <td style={{ fontWeight: 600, minWidth: '160px' }}>{v.training || '—'}</td>
-                            <td style={{ whiteSpace: 'nowrap' }}>{v.strength || '—'}</td>
-                            <td style={{ minWidth: '200px' }}>{v.details || '—'}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{v.duration || 'â€”'}</td>
+                            <td style={{ fontWeight: 600, minWidth: '160px' }}>{v.training || 'â€”'}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{v.strength || 'â€”'}</td>
+                            <td style={{ minWidth: '200px' }}>{v.details || 'â€”'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -950,13 +1062,113 @@ export function MasterFilter({
                 )}
               </div>
 
+              {/* Call History */}
+              {(() => {
+                const clientCalls = (allCallHistory || []).filter((c) => norm(c.clientName || c.collegeName) === norm(selectedClient));
+                return (
+                  <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+                    <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                      <div>
+                        <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                          <MapPin size={19} style={{ color: 'var(--primary)' }} />
+                          Call History ({clientCalls.length})
+                        </h3>
+                        <p className="muted small-text">
+                          Logged client calls for {selectedClient}.
+                        </p>
+                      </div>
+                      <span className="count-pill">{clientCalls.length} Calls</span>
+                    </div>
+                    {clientCalls.length === 0 ? (
+                      <div className="empty-state">No call history recorded for {selectedClient}.</div>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="data-table" style={{ fontSize: '0.88rem' }}>
+                          <thead>
+                            <tr>
+                              <th>Date</th>
+                              <th>SPOC</th>
+                              <th>Outcome / Status</th>
+                              <th>Notes / Remarks</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {clientCalls.map((c) => (
+                              <tr key={c.id}>
+                                <td style={{ whiteSpace: 'nowrap' }}>{(c.callDate || c.date || c.createdAt || '').slice(0, 10) || 'â€”'}</td>
+                                <td style={{ whiteSpace: 'nowrap' }}>{c.contactPerson || c.spocName || '—'}</td>
+                                <td style={{ whiteSpace: 'nowrap' }}>{c.outcome || c.status || 'Logged'}</td>
+                                <td>{c.notes || c.remarks || 'â€”'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Rewards Dates */}
+              {(() => {
+                const clientRewards = (allRewards || []).filter((r) => norm(r.client_name || r.clientName) === norm(selectedClient));
+                return (
+                  <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
+                    <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
+                      <div>
+                        <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
+                          <CalendarCheck size={19} style={{ color: 'var(--primary)' }} />
+                          Rewards Dates ({clientRewards.length})
+                        </h3>
+                        <p className="muted small-text">
+                          IP1 &amp; IP2 redemption dates for {selectedClient}.
+                        </p>
+                      </div>
+                      <span className="count-pill">{clientRewards.length} Years</span>
+                    </div>
+                    {clientRewards.length === 0 ? (
+                      <div className="empty-state">No rewards dates configured for {selectedClient}.</div>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="data-table" style={{ fontSize: '0.88rem' }}>
+                          <thead>
+                            <tr>
+                              <th>Year</th>
+                              <th>IP1 Date</th>
+                              <th>IP2 Date</th>
+                              <th>Remarks</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {clientRewards.map((r, idx) => (
+                              <tr key={`${r.client_name || r.clientName}-${r.year}-${idx}`}>
+                                <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>Year {r.year}</td>
+                                <td style={{ whiteSpace: 'nowrap' }}>
+                                  {(r.ip1_redemption_date || r.ip1Date || '').slice(0, 10) || '—'}
+                                  {(r.ip1_redeemed ?? r.ip1Redeemed) ? ' (Redeemed)' : ''}
+                                </td>
+                                <td style={{ whiteSpace: 'nowrap' }}>
+                                  {(r.ip2_redemption_date || r.ip2Date || '').slice(0, 10) || '—'}
+                                  {(r.ip2_redeemed ?? r.ip2Redeemed) ? ' (Redeemed)' : ''}
+                                </td>
+                                <td>{r.remarks || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Side Menu 5B: College Visit Folder Documents */}
               <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
                 <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
                   <div>
                     <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
                       <Folder size={19} style={{ color: 'var(--primary)' }} />
-                      College Visit Documents — {selectedClient} Folder ({clientData.collegeDocuments.length})
+                      College Visit Documents â€” {selectedClient} Folder ({clientData.collegeDocuments.length})
                     </h3>
                     <p className="muted small-text">
                       Uploaded documents stored inside the <strong>{selectedClient}</strong> college folder and visit attachments.
@@ -1131,39 +1343,6 @@ export function MasterFilter({
                     ))}
                   </div>
                 )}
-              </div>
-
-              {/* Side Menu 7: Manage Clients Information */}
-              <div className="card" style={{ background: '#ffffff', borderRadius: '12px' }}>
-                <div className="card-head" style={{ marginBottom: '1rem', borderBottom: '1px solid #f3f4f6', paddingBottom: '0.8rem' }}>
-                  <div>
-                    <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.15rem' }}>
-                      <Building2 size={19} style={{ color: 'var(--primary)' }} />
-                      Client Details
-                    </h3>
-                    <p className="muted small-text">Client registration &amp; institutional records.</p>
-                  </div>
-                  <span className="badge badge-success">Registered Client</span>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-                  <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Client Name</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{selectedClient}</div>
-                  </div>
-                  <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Associated Co-ordinators</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.assignedFaculties.length} Member(s)</div>
-                  </div>
-                  <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Total Training Batches</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.trainings.length} Programs</div>
-                  </div>
-                  <div style={{ background: '#f8fafc', padding: '0.9rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>Checklist Log Count</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#0f172a', marginTop: '0.2rem' }}>{clientData.acgHistory.length} Days</div>
-                  </div>
-                </div>
               </div>
             </>
           )}

@@ -2,7 +2,6 @@ const { pool } = require("../config/db");
 const {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
-  syncToGoogleSheet,
   safeJsonParse,
   countMarkedStudents,
   createNotification,
@@ -91,8 +90,22 @@ async function deleteCallLogsId(req, res) {
   }
 }
 
+async function bulkDeleteCallLogs(req, res) {
+  try {
+    const { ids } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ ok: false, error: "No call log ids provided" });
+    }
+    await pool.query("DELETE FROM call_logs WHERE id IN (?)", [ids]);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+}
+
 module.exports = {
   getCallLogs,
   postCallLogs,
   deleteCallLogsId,
+  bulkDeleteCallLogs,
 };

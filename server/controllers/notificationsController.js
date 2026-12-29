@@ -2,7 +2,6 @@ const { pool } = require("../config/db");
 const {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
-  syncToGoogleSheet,
   safeJsonParse,
   countMarkedStudents,
   createNotification,

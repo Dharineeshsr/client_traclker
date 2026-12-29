@@ -2,7 +2,6 @@ const { pool } = require("../config/db");
 const {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
-  syncToGoogleSheet,
   safeJsonParse,
   countMarkedStudents,
   createNotification,
@@ -57,25 +56,6 @@ async function postUsers(req, res) {
          clients = VALUES(clients)`,
       [userId, role || "faculty", fullName, fName, lName, uName, uEmail, uPhone, uPass, uDept || "General", uDob, uGender, uAvatar, clientsStr]
     );
-
-    // Dual Sync: Create faculty in Google Sheet
-    syncToGoogleSheet({
-      action: "createFaculty",
-      faculty: {
-        id: userId,
-        role: role || "faculty",
-        name: fullName,
-        firstName: fName,
-        lastName: lName,
-        username: uName,
-        email: uEmail,
-        password: uPass,
-        department: uDept || "General",
-        dob: uDob,
-        gender: uGender,
-        clients: clientsArr
-      }
-    });
 
     res.json({ ok: true, userId });
   } catch (err) {
@@ -162,8 +142,6 @@ async function deleteUsersId(req, res) {
   const { id } = req.params;
   try {
     await pool.query("DELETE FROM users WHERE id = ?", [id]);
-    // Dual Sync: Delete from Google Sheet
-    syncToGoogleSheet({ action: "deleteFaculty", facultyId: id });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

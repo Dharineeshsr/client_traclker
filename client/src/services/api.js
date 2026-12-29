@@ -27,6 +27,30 @@ export async function saveReport(report, faculty) {
   return await res.json();
 }
 
+export async function deleteReport(id) {
+  const res = await fetch(`${API_BASE}/reports/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to delete submission');
+  }
+  return await res.json();
+}
+
+export async function bulkDeleteReports(ids) {
+  const res = await fetch(`${API_BASE}/reports/bulk-delete`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids })
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to delete submissions');
+  }
+  return await res.json();
+}
+
 export async function saveUser(user) {
   const res = await fetch(`${API_BASE}/users`, {
     method: 'POST',
@@ -64,15 +88,37 @@ export async function deleteUser(id) {
   return await res.json();
 }
 
-export async function addClient(name) {
+export async function fetchClients() {
+  const res = await fetch(`${API_BASE}/clients`);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to fetch clients');
+  }
+  return await res.json();
+}
+
+export async function addClient(name, spoc = null) {
   const res = await fetch(`${API_BASE}/clients`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name })
+    body: JSON.stringify({ name, spoc })
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || 'Failed to add client');
+  }
+  return await res.json();
+}
+
+export async function updateClient(name, payload) {
+  const res = await fetch(`${API_BASE}/clients/${encodeURIComponent(name)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to update client');
   }
   return await res.json();
 }
@@ -301,6 +347,32 @@ export async function saveGrievanceResolution(payload) {
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || 'Failed to save grievance resolution');
+  }
+  return await res.json();
+}
+
+export async function deleteGrievance(payload) {
+  const res = await fetch(`${API_BASE}/grievances`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to delete grievance');
+  }
+  return await res.json();
+}
+
+export async function bulkDeleteGrievances(items) {
+  const res = await fetch(`${API_BASE}/grievances/bulk-delete`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items })
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Failed to delete grievances');
   }
   return await res.json();
 }
@@ -641,6 +713,16 @@ export async function fetchCalendarEvents() {
   return data.events || [];
 }
 
+export async function fetchCalendarTodaySummary(date) {
+  const qs = date ? `?date=${encodeURIComponent(date)}` : '';
+  const res = await fetch(`${API_BASE}/calendar-today-summary${qs}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Failed to load today summary');
+  }
+  return data;
+}
+
 export async function saveCalendarEvent(eventData) {
   const res = await fetch(`${API_BASE}/calendar-events`, {
     method: 'POST',
@@ -661,6 +743,17 @@ export async function deleteCalendarEvent(id) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
     throw new Error(data.error || 'Failed to delete calendar event');
+  }
+  return data;
+}
+
+export async function clearAllCalendarEvents() {
+  const res = await fetch(`${API_BASE}/calendar-events/clear-all`, {
+    method: 'DELETE'
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Failed to clear all calendar events');
   }
   return data;
 }
@@ -694,6 +787,19 @@ export async function deleteCallLog(id) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
     throw new Error(data.error || 'Failed to delete call log');
+  }
+  return data;
+}
+
+export async function bulkDeleteCallLogs(ids) {
+  const res = await fetch(`${API_BASE}/call-logs/bulk-delete`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Failed to delete call logs');
   }
   return data;
 }

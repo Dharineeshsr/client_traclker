@@ -13,7 +13,7 @@ import {
   Building,
   User
 } from 'lucide-react';
-import { fetchCallLogs, saveCallLog, deleteCallLog } from '../services/api';
+import { fetchCallLogs, saveCallLog, deleteCallLog, bulkDeleteCallLogs } from '../services/api';
 
 function getTodayISO() {
   const now = new Date();
@@ -31,6 +31,7 @@ export function CallHistory({
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selectedIds, setSelectedIds] = useState([]);
   const [saving, setSaving] = useState(false);
 
   // Filters
@@ -148,9 +149,22 @@ export function CallHistory({
     if (!window.confirm(`Delete call log for ${log.clientName} on ${log.callDate}?`)) return;
     try {
       await deleteCallLog(log.id);
+      setSelectedIds((prev) => prev.filter((id) => id !== log.id));
       setLogs((prev) => prev.filter((l) => l.id !== log.id));
     } catch (err) {
       setError(err.message || 'Failed to delete call log');
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm(`Delete ${selectedIds.length} selected call log(s)?`)) return;
+    try {
+      await bulkDeleteCallLogs(selectedIds);
+      setLogs((prev) => prev.filter((l) => !selectedIds.includes(l.id)));
+      setSelectedIds([]);
+    } catch (err) {
+      setError(err.message || 'Failed to delete call logs');
     }
   };
 
@@ -379,6 +393,19 @@ export function CallHistory({
       )}
 
       {/* Call Logs Table */}
+      {selectedIds.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.6rem' }}>
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            onClick={handleBulkDelete}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <Trash2 size={13} />
+            <span>Delete Selected ({selectedIds.length})</span>
+          </button>
+        </div>
+      )}
       <div className="card" style={{ padding: '0.75rem 1rem', overflowX: 'auto' }}>
         {loading ? (
           <p className="muted" style={{ padding: '1rem 0' }}>Loading call history...</p>
@@ -390,6 +417,24 @@ export function CallHistory({
           <table className="data-table">
             <thead>
               <tr>
+                <th style={{ width: '36px', textAlign: 'center' }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all call logs"
+                    checked={
+                      filteredLogs.length > 0 &&
+                      filteredLogs.every((l) => selectedIds.includes(l.id))
+                    }
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedIds(filteredLogs.map((l) => l.id));
+                      } else {
+                        setSelectedIds([]);
+                      }
+                    }}
+                    style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                  />
+                </th>
                 <th>Date &amp; Time</th>
                 <th>Type</th>
                 <th>Client</th>
@@ -403,6 +448,21 @@ export function CallHistory({
             <tbody>
               {filteredLogs.map((log) => (
                 <tr key={log.id}>
+                  <td style={{ textAlign: 'center' }}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select call log for ${log.clientName}`}
+                      checked={selectedIds.includes(log.id)}
+                      onChange={() =>
+                        setSelectedIds((prev) =>
+                          prev.includes(log.id)
+                            ? prev.filter((id) => id !== log.id)
+                            : [...prev, log.id]
+                        )
+                      }
+                      style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                    />
+                  </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontWeight: 600 }}>
                       <CalendarIcon size={13} className="text-muted" />

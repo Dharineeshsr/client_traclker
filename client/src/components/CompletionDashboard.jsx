@@ -44,13 +44,18 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
     const yStatuses = [y.y1?.status, y.y2?.status, y.y3?.status, y.y4?.status].filter(Boolean);
     let overallAct = matchedClient.status || '';
     if (yStatuses.length > 0) {
-      if (yStatuses.every((s) => s === 'completed')) {
+      const activeStatuses = yStatuses.filter((s) => s !== 'none' && s !== 'skip');
+      if (activeStatuses.length === 0) {
+        overallAct = 'none';
+      } else if (activeStatuses.every((s) => s === 'completed')) {
         overallAct = 'completed';
-      } else if (yStatuses.some((s) => s === 'ongoing' || s === 'completed')) {
+      } else if (activeStatuses.some((s) => s === 'ongoing' || s === 'completed')) {
         overallAct = 'ongoing';
       } else {
         overallAct = 'not_initiated';
       }
+    } else if (!overallAct) {
+      overallAct = 'none';
     }
 
     return {
@@ -58,7 +63,7 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
       activityStatus: overallAct,
       activityRemarks: matchedClient.remarks || '',
       activityYears: matchedClient.activityYears || null,
-      calendarStatus: matchedClient.calendarStatus || 'not_initiated',
+      calendarStatus: matchedClient.calendarStatus === '' ? 'none' : (matchedClient.calendarStatus || 'not_initiated'),
       calendarRemarks: matchedClient.calendarRemarks || '',
       grievance: matchedClient.grievance || '',
       grievanceStatus: matchedClient.grievanceStatus
@@ -83,11 +88,17 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
   );
   const collegeOngoingColleges = filteredItems.filter(
     (i) => (i.activityStatus === 'ongoing' || i.calendarStatus === 'ongoing') &&
-           !(i.activityStatus === 'completed' && i.calendarStatus === 'completed')
+      !(i.activityStatus === 'completed' && i.calendarStatus === 'completed')
   );
   const collegeNotInitiatedColleges = filteredItems.filter(
     (i) => (i.activityStatus === 'not_initiated' || !i.activityStatus) &&
-           (i.calendarStatus === 'not_initiated' || !i.calendarStatus)
+      (i.calendarStatus === 'not_initiated' || !i.calendarStatus)
+  );
+  const collegeNoneSkipColleges = filteredItems.filter(
+    (i) =>
+      (i.activityStatus === 'none' || i.activityStatus === 'skip' || i.calendarStatus === 'none' || i.calendarStatus === 'skip') &&
+      !(i.activityStatus === 'completed' && i.calendarStatus === 'completed') &&
+      !(i.activityStatus === 'ongoing' || i.calendarStatus === 'ongoing')
   );
 
   const collegePct = total ? Math.round((collegeDoneColleges.length / total) * 100) : 0;
@@ -97,8 +108,15 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
   // Activities
   const actDoneColleges = filteredItems.filter((i) => i.activityStatus === 'completed');
   const actOngoingColleges = filteredItems.filter((i) => i.activityStatus === 'ongoing');
+  const actNoneSkipColleges = filteredItems.filter(
+    (i) => i.activityStatus === 'none' || i.activityStatus === 'skip'
+  );
   const actNotInitiatedColleges = filteredItems.filter(
-    (i) => i.activityStatus !== 'completed' && i.activityStatus !== 'ongoing'
+    (i) =>
+      i.activityStatus !== 'completed' &&
+      i.activityStatus !== 'ongoing' &&
+      i.activityStatus !== 'none' &&
+      i.activityStatus !== 'skip'
   );
   const actPct = total ? Math.round((actDoneColleges.length / total) * 100) : 0;
   const actDashOffset = (circumference * (1 - actPct / 100)).toFixed(1);
@@ -106,8 +124,15 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
   // Calendar
   const calDoneColleges = filteredItems.filter((i) => i.calendarStatus === 'completed');
   const calOngoingColleges = filteredItems.filter((i) => i.calendarStatus === 'ongoing');
+  const calNoneSkipColleges = filteredItems.filter(
+    (i) => i.calendarStatus === 'none' || i.calendarStatus === 'skip'
+  );
   const calNotInitiatedColleges = filteredItems.filter(
-    (i) => i.calendarStatus !== 'completed' && i.calendarStatus !== 'ongoing'
+    (i) =>
+      i.calendarStatus !== 'completed' &&
+      i.calendarStatus !== 'ongoing' &&
+      i.calendarStatus !== 'none' &&
+      i.calendarStatus !== 'skip'
   );
   const calPct = total ? Math.round((calDoneColleges.length / total) * 100) : 0;
   const calDashOffset = (circumference * (1 - calPct / 100)).toFixed(1);
@@ -117,8 +142,17 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
     (i) => i.grievanceStatus === 'yes' || Boolean((i.grievance || '').trim())
   );
   const grievNoColleges = filteredItems.filter((i) => i.grievanceStatus === 'no');
+  const grievNoneSkipColleges = filteredItems.filter(
+    (i) =>
+      i.grievanceStatus === 'none' ||
+      i.grievanceStatus === 'skip' ||
+      (i.activityYears && !i.grievanceStatus && !(i.grievance || '').trim())
+  );
   const grievNotMarkedColleges = filteredItems.filter(
-    (i) => !i.grievanceStatus && !(i.grievance || '').trim()
+    (i) =>
+      !i.activityYears &&
+      !i.grievanceStatus &&
+      !(i.grievance || '').trim()
   );
   const grievCleanPct = total ? Math.round((grievNoColleges.length / total) * 100) : 0;
   const grievDashOffset = (circumference * (1 - grievCleanPct / 100)).toFixed(1);
@@ -178,7 +212,7 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
             transition: 'all 0.15s ease',
           }}
         >
-          All Colleges ({items.length})
+          All Clients ({items.length})
         </button>
         {clients.map((c) => {
           const active = collegeFilter === c;
@@ -504,7 +538,7 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
                 </span>
               </div>
               <span className="muted small-text">
-                {grievYesColleges.length} with issues · {grievNoColleges.length} clear
+                {grievYesColleges.length} with issues
               </span>
               <div className="progress-meta" style={{ marginTop: '0.45rem', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
                 <span
@@ -583,6 +617,8 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
                           badge = <span className="badge badge-warning" style={{ background: '#fef3c7', color: '#b45309' }}>Ongoing</span>;
                         } else if (yr.status === 'not_completed') {
                           badge = <span className="badge badge-danger">Not Completed</span>;
+                        } else if (!yr.status || yr.status === 'none' || yr.status === 'skip') {
+                          badge = <span className="badge badge-neutral" style={{ background: '#f1f5f9', color: '#475569' }}>None / Skip</span>;
                         }
                         return (
                           <div key={y.key} className="activity-year-dash-row">
@@ -600,6 +636,8 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
                   actContent = <span className="badge badge-success">Completed</span>;
                 } else if (item.activityStatus === 'ongoing') {
                   actContent = <span className="badge badge-warning" style={{ background: '#fef3c7', color: '#b45309' }}>Ongoing</span>;
+                } else if (item.activityStatus === 'none' || item.activityStatus === 'skip') {
+                  actContent = <span className="badge badge-neutral" style={{ background: '#f1f5f9', color: '#475569' }}>None / Skip</span>;
                 } else {
                   actContent = <span className="badge badge-neutral">Not Initiated</span>;
                 }
@@ -617,6 +655,13 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
                   calContent = (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                       <span className="badge badge-warning" style={{ background: '#fef3c7', color: '#b45309' }}>Ongoing</span>
+                      {item.calendarRemarks && <span className="small-text muted" style={{ fontStyle: 'italic' }}>— {item.calendarRemarks}</span>}
+                    </div>
+                  );
+                } else if (item.calendarStatus === 'none' || item.calendarStatus === 'skip') {
+                  calContent = (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                      <span className="badge badge-neutral" style={{ background: '#f1f5f9', color: '#475569' }}>None / Skip</span>
                       {item.calendarRemarks && <span className="small-text muted" style={{ fontStyle: 'italic' }}>— {item.calendarRemarks}</span>}
                     </div>
                   );
@@ -642,6 +687,8 @@ export function CompletionDashboard({ clients = [], reports = [], selectedDate }
                   );
                 } else if (item.grievanceStatus === 'no') {
                   grievContent = <span className="badge badge-success">No</span>;
+                } else if (item.grievanceStatus === 'none' || item.grievanceStatus === 'skip' || (item.activityYears && !item.grievanceStatus)) {
+                  grievContent = <span className="badge badge-neutral" style={{ background: '#f1f5f9', color: '#475569' }}>None / Skip</span>;
                 }
 
                 return (

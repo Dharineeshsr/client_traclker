@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { fetchClients, updateClient } from '../services/api';
 import * as XLSX from 'xlsx';
 import {
   Plus,
@@ -162,11 +163,53 @@ export function ManageClients({
   const [showPromotionHistory, setShowPromotionHistory] = useState(false);
 
   // ---------------- Handlers for Tab 1: Clients ----------------
-  const handleAddClientSubmit = (e) => {
+  const [clientSpocs, setClientSpocs] = useState({});
+  const [newSpoc, setNewSpoc] = useState({ name: '', designation: '', email: '', phone: '', altPhone: '' });
+  const [editingSpocClient, setEditingSpocClient] = useState(null);
+  const [editSpocVal, setEditSpocVal] = useState({ name: '', designation: '', email: '', phone: '', altPhone: '' });
+
+  useEffect(() => {
+    let active = true;
+    fetchClients()
+      .then((res) => {
+        if (!active || !res?.clients) return;
+        const map = {};
+        for (const c of res.clients) {
+          if (c.spocName || c.spocDesignation || c.spocEmail || c.spocPhone || c.spocAltPhone) {
+            map[c.name] = {
+              name: c.spocName || '',
+              designation: c.spocDesignation || '',
+              email: c.spocEmail || '',
+              phone: c.spocPhone || '',
+              altPhone: c.spocAltPhone || ''
+            };
+          }
+        }
+        setClientSpocs(map);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const handleAddClientSubmit = async (e) => {
     e.preventDefault();
-    if (!newClientName.trim()) return;
-    onAddClient(newClientName.trim());
+    const trimmed = newClientName.trim();
+    if (!trimmed) return;
+    await onAddClient(trimmed);
+    const hasSpoc = Object.values(newSpoc).some((v) => v.trim() !== '');
+    if (hasSpoc) {
+      const spocPayload = {
+        name: newSpoc.name.trim(),
+        designation: newSpoc.designation.trim(),
+        email: newSpoc.email.trim(),
+        phone: newSpoc.phone.trim(),
+        altPhone: newSpoc.altPhone.trim()
+      };
+      setClientSpocs((prev) => ({ ...prev, [trimmed]: spocPayload }));
+      await updateClient(trimmed, { spoc: spocPayload }).catch(() => {});
+    }
     setNewClientName('');
+    setNewSpoc({ name: '', designation: '', email: '', phone: '', altPhone: '' });
   };
 
   const startEditClient = (idx, name) => {
@@ -174,14 +217,52 @@ export function ManageClients({
     setEditClientNameVal(name);
   };
 
-  const saveEditClient = (oldName) => {
-    if (!editClientNameVal.trim() || editClientNameVal.trim() === oldName) {
+  const saveEditClient = async (oldName) => {
+    const newName = editClientNameVal.trim();
+    if (!newName || newName === oldName) {
       setEditingClientIndex(null);
       return;
     }
-    onDeleteClient(oldName);
-    onAddClient(editClientNameVal.trim());
+    await onDeleteClient(oldName);
+    await onAddClient(newName);
+    if (clientSpocs[oldName]) {
+      const spocData = clientSpocs[oldName];
+      setClientSpocs((prev) => {
+        const next = { ...prev, [newName]: spocData };
+        delete next[oldName];
+        return next;
+      });
+      await updateClient(newName, { spoc: spocData }).catch(() => {});
+    }
     setEditingClientIndex(null);
+  };
+
+  const startEditSpoc = (college) => {
+    const existing = clientSpocs[college] || { name: '', designation: '', email: '', phone: '', altPhone: '' };
+    setEditingSpocClient(college);
+    setEditSpocVal({ ...existing });
+  };
+
+  const saveEditSpoc = async (college) => {
+    const hasSpoc = Object.values(editSpocVal).some((v) => (v || '').trim() !== '');
+    const spocPayload = {
+      name: (editSpocVal.name || '').trim(),
+      designation: (editSpocVal.designation || '').trim(),
+      email: (editSpocVal.email || '').trim(),
+      phone: (editSpocVal.phone || '').trim(),
+      altPhone: (editSpocVal.altPhone || '').trim()
+    };
+    setClientSpocs((prev) => {
+      const next = { ...prev };
+      if (hasSpoc) {
+        next[college] = spocPayload;
+      } else {
+        delete next[college];
+      }
+      return next;
+    });
+    setEditingSpocClient(null);
+    await updateClient(college, { spoc: spocPayload }).catch(() => {});
   };
 
   // ---------------- Handlers for Tab 2: Training Programs List ----------------
@@ -718,6 +799,7 @@ export function ManageClients({
           <span className="badge-count">{clients.length}</span>
         </button>
 
+        {/* Hidden: Training List & Map Trainings tabs
         <button
           type="button"
           className={`training-tab-btn ${activeTab === 'training-list' ? 'active' : ''}`}
@@ -739,7 +821,9 @@ export function ManageClients({
           <span>Map Trainings</span>
           <span className="badge-count">{(collegeTrainings || []).length}</span>
         </button>
+        */}
 
+        {/* Hidden: Student Directory tab
         <button
           type="button"
           className={`training-tab-btn ${activeTab === 'students' ? 'active' : ''}`}
@@ -750,6 +834,7 @@ export function ManageClients({
           <span>Student Directory</span>
           <span className="badge-count">{(students || []).length}</span>
         </button>
+        */}
       </div>
 
       {/* =========================================================================
@@ -764,19 +849,53 @@ export function ManageClients({
             </div>
           </div>
 
-          <form onSubmit={handleAddClientSubmit} style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <input
-              type="text"
-              placeholder="Enter new client name (e.g. SRM, CIT)..."
-              required
-              style={{ maxWidth: '320px' }}
-              value={newClientName}
-              onChange={(e) => setNewClientName(e.target.value)}
-            />
-            <button type="submit" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-              <Plus size={14} />
-              <span>Add New Client</span>
-            </button>
+          <form onSubmit={handleAddClientSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                type="text"
+                placeholder="Enter new client name (e.g. SRM, CIT)..."
+                required
+                style={{ maxWidth: '320px' }}
+                value={newClientName}
+                onChange={(e) => setNewClientName(e.target.value)}
+              />
+              <button type="submit" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Plus size={14} />
+                <span>Add New Client</span>
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.5rem' }}>
+              <input
+                type="text"
+                placeholder="SPOC Name (optional)"
+                value={newSpoc.name}
+                onChange={(e) => setNewSpoc((p) => ({ ...p, name: e.target.value }))}
+              />
+              <input
+                type="text"
+                placeholder="Designation"
+                value={newSpoc.designation}
+                onChange={(e) => setNewSpoc((p) => ({ ...p, designation: e.target.value }))}
+              />
+              <input
+                type="email"
+                placeholder="Mail ID"
+                value={newSpoc.email}
+                onChange={(e) => setNewSpoc((p) => ({ ...p, email: e.target.value }))}
+              />
+              <input
+                type="text"
+                placeholder="Phone No."
+                value={newSpoc.phone}
+                onChange={(e) => setNewSpoc((p) => ({ ...p, phone: e.target.value }))}
+              />
+              <input
+                type="text"
+                placeholder="Alter No."
+                value={newSpoc.altPhone}
+                onChange={(e) => setNewSpoc((p) => ({ ...p, altPhone: e.target.value }))}
+              />
+            </div>
           </form>
 
           <div className="table-wrap mt-md">
@@ -788,11 +907,14 @@ export function ManageClients({
                   <tr>
                     <th style={{ width: '50px' }}>#</th>
                     <th>Client Name</th>
-                    <th style={{ width: '160px', textAlign: 'right' }}>Actions</th>
+                    <th>SPOC Details</th>
+                    <th style={{ width: '230px', textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {clients.map((college, idx) => (
+                  {clients.map((college, idx) => {
+                    const spoc = clientSpocs[college];
+                    return (
                     <tr key={college}>
                       <td style={{ color: 'var(--muted)' }}>{idx + 1}</td>
                       <td>
@@ -815,8 +937,84 @@ export function ManageClients({
                           <div style={{ fontWeight: 600 }}>{college}</div>
                         )}
                       </td>
+                      <td>
+                        {editingSpocClient === college ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', maxWidth: '420px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+                              <input
+                                type="text"
+                                placeholder="SPOC Name"
+                                value={editSpocVal.name || ''}
+                                onChange={(e) => setEditSpocVal((p) => ({ ...p, name: e.target.value }))}
+                                style={{ padding: '0.3rem 0.5rem', fontSize: '0.82rem' }}
+                              />
+                              <input
+                                type="text"
+                                placeholder="Designation"
+                                value={editSpocVal.designation || ''}
+                                onChange={(e) => setEditSpocVal((p) => ({ ...p, designation: e.target.value }))}
+                                style={{ padding: '0.3rem 0.5rem', fontSize: '0.82rem' }}
+                              />
+                              <input
+                                type="email"
+                                placeholder="Mail ID"
+                                value={editSpocVal.email || ''}
+                                onChange={(e) => setEditSpocVal((p) => ({ ...p, email: e.target.value }))}
+                                style={{ padding: '0.3rem 0.5rem', fontSize: '0.82rem' }}
+                              />
+                              <input
+                                type="text"
+                                placeholder="Phone No."
+                                value={editSpocVal.phone || ''}
+                                onChange={(e) => setEditSpocVal((p) => ({ ...p, phone: e.target.value }))}
+                                style={{ padding: '0.3rem 0.5rem', fontSize: '0.82rem' }}
+                              />
+                              <input
+                                type="text"
+                                placeholder="Alter No."
+                                value={editSpocVal.altPhone || ''}
+                                onChange={(e) => setEditSpocVal((p) => ({ ...p, altPhone: e.target.value }))}
+                                style={{ padding: '0.3rem 0.5rem', fontSize: '0.82rem' }}
+                              />
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.35rem' }}>
+                              <button type="button" className="btn btn-primary btn-sm" onClick={() => saveEditSpoc(college)}>
+                                Save SPOC
+                              </button>
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingSpocClient(null)}>
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : spoc && (spoc.name || spoc.designation || spoc.email || spoc.phone || spoc.altPhone) ? (
+                          <div style={{ fontSize: '0.83rem', lineHeight: 1.45 }}>
+                            <div>
+                              <strong>{spoc.name || '—'}</strong>
+                              {spoc.designation ? <span className="muted"> ({spoc.designation})</span> : null}
+                            </div>
+                            {spoc.email && <div className="muted">{spoc.email}</div>}
+                            {(spoc.phone || spoc.altPhone) && (
+                              <div className="muted">
+                                {spoc.phone || '—'}
+                                {spoc.altPhone ? ` / Alt: ${spoc.altPhone}` : ''}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="muted small-text">—</span>
+                        )}
+                      </td>
                       <td style={{ textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+                            onClick={() => startEditSpoc(college)}
+                          >
+                            <UserCheck size={12} />
+                            <span>SPOC</span>
+                          </button>
                           <button
                             type="button"
                             className="btn btn-ghost btn-sm"
@@ -842,7 +1040,8 @@ export function ManageClients({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             )}

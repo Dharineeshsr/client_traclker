@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Compass,
+  Link2,
   ExternalLink,
   Copy,
   Check,
@@ -404,7 +404,7 @@ export function EasyNavigator({
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
             onClick={() => setActiveSubTab('links')}
           >
-            <Compass size={15} />
+            <Link2 size={15} />
             <span>Links</span>
           </button>
           <button

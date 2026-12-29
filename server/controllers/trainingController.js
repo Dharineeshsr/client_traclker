@@ -2,7 +2,6 @@ const { pool } = require("../config/db");
 const {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
-  syncToGoogleSheet,
   safeJsonParse,
   countMarkedStudents,
   createNotification,
@@ -179,7 +178,6 @@ async function postTraining(req, res) {
     }
 
     // Parallel sync to Google Sheet
-    syncToGoogleSheet({ action: "saveTrainingRow", trainingRow });
 
     res.json({ ok: true });
   } catch (err) {
@@ -228,7 +226,6 @@ async function postTrainingBulk(req, res) {
     );
 
     // Parallel sync to Google Sheet
-    syncToGoogleSheet({ action: "bulkSaveTrainingRows", rows });
 
     res.json({ ok: true, count: rows.length });
   } catch (err) {
@@ -240,7 +237,6 @@ async function deleteTrainingId(req, res) {
   const { id } = req.params;
   try {
     await pool.query("DELETE FROM training_details WHERE id = ?", [id]);
-    syncToGoogleSheet({ action: "deleteTrainingRow", id });
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -254,7 +250,6 @@ async function postTrainingBulkDelete(req, res) {
   }
   try {
     await pool.query("DELETE FROM training_details WHERE id IN (?)", [ids]);
-    syncToGoogleSheet({ action: "bulkDeleteTrainingRows", ids });
     res.json({ ok: true, count: ids.length });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

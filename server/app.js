@@ -13,6 +13,7 @@ const notificationsRoutes = require("./routes/notifications");
 const navigatorRoutes = require("./routes/navigator");
 const calendarRoutes = require("./routes/calendar");
 const callLogsRoutes = require("./routes/callLogs");
+const rewardsRoutes = require("./routes/rewards");
 const { errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
@@ -30,6 +31,7 @@ app.use("/api", notificationsRoutes);
 app.use("/api", navigatorRoutes);
 app.use("/api", calendarRoutes);
 app.use("/api", callLogsRoutes);
+app.use("/api", rewardsRoutes);
 
 app.use(errorHandler);
 
