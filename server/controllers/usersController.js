@@ -93,7 +93,7 @@ async function postUsersBulk(req, res) {
       }
 
       const rawRole = String(u.role || "coordinator").trim().toLowerCase();
-      const validRole = ["admin", "coordinator", "trainer", "ao", "faculty"].includes(rawRole)
+      const validRole = ["admin", "coordinator", "ao", "faculty"].includes(rawRole)
         ? (rawRole === "faculty" ? "coordinator" : rawRole)
         : "coordinator";
 

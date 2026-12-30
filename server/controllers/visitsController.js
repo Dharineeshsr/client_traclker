@@ -1,4 +1,7 @@
+const fs = require("fs");
+const path = require("path");
 const { pool } = require("../config/db");
+const { triggerTableSync } = require("../utils/googleSheetsSync");
 const {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
@@ -22,9 +25,14 @@ async function postVisits(req, res) {
     return res.status(400).json({ ok: false, error: "Missing college visit row" });
   }
 
+  const visitType = visitRow.visitType === "other_faculty" ? "other_faculty" : "our_faculty";
+  const targetTable = visitType === "other_faculty" ? "inbound_visits" : "outbound_visits";
+  const otherTable = visitType === "other_faculty" ? "outbound_visits" : "inbound_visits";
+  const visitId = visitRow.id || `vis-${Date.now()}`;
+
   try {
     await pool.query(
-      `INSERT INTO college_visits (id, visit_type, start_date, end_date, duration, college_name, training, strength, details, document_name, document_url)
+      `INSERT INTO ${targetTable} (id, visit_type, start_date, end_date, duration, college_name, training, strength, details, document_name, document_url)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          visit_type = VALUES(visit_type),
@@ -38,8 +46,8 @@ async function postVisits(req, res) {
          document_name = VALUES(document_name),
          document_url = VALUES(document_url)`,
       [
-        visitRow.id || `vis-${Date.now()}`,
-        visitRow.visitType || "our_faculty",
+        visitId,
+        visitType,
         visitRow.startDate || "",
         visitRow.endDate || "",
         visitRow.duration || "",
@@ -51,7 +59,10 @@ async function postVisits(req, res) {
         visitRow.documentUrl || null
       ]
     );
+    await pool.query(`DELETE FROM ${otherTable} WHERE id = ?`, [visitId]);
 
+    triggerTableSync("Inbound Visits", "SELECT * FROM inbound_visits ORDER BY id DESC");
+    triggerTableSync("Outbound Visits", "SELECT * FROM outbound_visits ORDER BY id DESC");
 
     res.json({ ok: true });
   } catch (err) {
@@ -66,9 +77,9 @@ async function postVisitsBulk(req, res) {
   }
 
   try {
-    const values = rows.map((r) => [
+    const mapRow = (r, type) => [
       r.id || `vis-import-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      r.visitType || "our_faculty",
+      type,
       r.startDate || "",
       r.endDate || "",
       r.duration || "",
@@ -78,10 +89,17 @@ async function postVisitsBulk(req, res) {
       r.details || "",
       r.documentName || null,
       r.documentUrl || null
-    ]);
+    ];
 
-    await pool.query(
-      `INSERT INTO college_visits (id, visit_type, start_date, end_date, duration, college_name, training, strength, details, document_name, document_url)
+    const outboundValues = rows
+      .filter((r) => (r.visitType || "our_faculty") !== "other_faculty")
+      .map((r) => mapRow(r, "our_faculty"));
+    const inboundValues = rows
+      .filter((r) => r.visitType === "other_faculty")
+      .map((r) => mapRow(r, "other_faculty"));
+
+    const bulkSql = (table) =>
+      `INSERT INTO ${table} (id, visit_type, start_date, end_date, duration, college_name, training, strength, details, document_name, document_url)
        VALUES ?
        ON DUPLICATE KEY UPDATE
          visit_type = VALUES(visit_type),
@@ -93,10 +111,17 @@ async function postVisitsBulk(req, res) {
          strength = VALUES(strength),
          details = VALUES(details),
          document_name = VALUES(document_name),
-         document_url = VALUES(document_url)`,
-      [values]
-    );
+         document_url = VALUES(document_url)`;
 
+    if (inboundValues.length > 0) {
+      await pool.query(bulkSql("inbound_visits"), [inboundValues]);
+    }
+    if (outboundValues.length > 0) {
+      await pool.query(bulkSql("outbound_visits"), [outboundValues]);
+    }
+
+    triggerTableSync("Inbound Visits", "SELECT * FROM inbound_visits ORDER BY id DESC");
+    triggerTableSync("Outbound Visits", "SELECT * FROM outbound_visits ORDER BY id DESC");
 
     res.json({ ok: true, count: rows.length });
   } catch (err) {
@@ -107,7 +132,10 @@ async function postVisitsBulk(req, res) {
 async function deleteVisitsId(req, res) {
   const { id } = req.params;
   try {
-    await pool.query("DELETE FROM college_visits WHERE id = ?", [id]);
+    await pool.query("DELETE FROM inbound_visits WHERE id = ?", [id]);
+    await pool.query("DELETE FROM outbound_visits WHERE id = ?", [id]);
+    triggerTableSync("Inbound Visits", "SELECT * FROM inbound_visits ORDER BY id DESC");
+    triggerTableSync("Outbound Visits", "SELECT * FROM outbound_visits ORDER BY id DESC");
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -120,7 +148,10 @@ async function postVisitsBulkDelete(req, res) {
     return res.json({ ok: true, count: 0 });
   }
   try {
-    await pool.query("DELETE FROM college_visits WHERE id IN (?)", [ids]);
+    await pool.query("DELETE FROM inbound_visits WHERE id IN (?)", [ids]);
+    await pool.query("DELETE FROM outbound_visits WHERE id IN (?)", [ids]);
+    triggerTableSync("Inbound Visits", "SELECT * FROM inbound_visits ORDER BY id DESC");
+    triggerTableSync("Outbound Visits", "SELECT * FROM outbound_visits ORDER BY id DESC");
     res.json({ ok: true, count: ids.length });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -130,7 +161,7 @@ async function postVisitsBulkDelete(req, res) {
 async function getVisitNotes(req, res) {
   try {
     const userId = req.query.userId ? req.query.userId.trim() : (req.query.clientName ? req.query.clientName.trim() : 'personal');
-    let query = "SELECT id, client_name AS clientName, title, content, documents, updated_by AS updatedBy, updated_at AS updatedAt FROM visit_notes WHERE id = ? OR client_name = ? LIMIT 1";
+    let query = "SELECT id, client_name AS clientName, title, content, documents, updated_by AS updatedBy, updated_at AS updatedAt FROM visit_id WHERE id = ? OR client_name = ? LIMIT 1";
     const [rows] = await pool.query(query, [`notes-${userId}`, userId]);
     if (rows && rows.length > 0) {
       res.json({ ok: true, note: rows[0] });
@@ -153,7 +184,7 @@ async function postVisitNotes(req, res) {
     const docUpdatedBy = (updatedBy || '').trim();
 
     await pool.query(
-      `INSERT INTO visit_notes (id, client_name, title, content, documents, updated_by)
+      `INSERT INTO visit_id (id, client_name, title, content, documents, updated_by)
        VALUES (?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          client_name = VALUES(client_name),
@@ -264,6 +295,7 @@ async function postVisitDrive(req, res) {
     );
 
     const [rows] = await pool.query(`${DRIVE_META_SELECT} WHERE id = ? LIMIT 1`, [itemId]);
+    triggerTableSync("Visit Drive Items", "SELECT * FROM visit_drive_items ORDER BY id DESC");
     res.json({ ok: true, item: rows[0] });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -311,6 +343,7 @@ async function patchVisitDriveId(req, res) {
     if (!rows || rows.length === 0) {
       return res.status(404).json({ ok: false, error: "Item not found" });
     }
+    triggerTableSync("Visit Drive Items", "SELECT * FROM visit_drive_items ORDER BY id DESC");
     res.json({ ok: true, item: rows[0] });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
@@ -337,13 +370,37 @@ async function deleteVisitDriveId(req, res) {
       const placeholders = ids.map(() => "?").join(",");
       await pool.query(`DELETE FROM visit_drive_items WHERE id IN (${placeholders})`, ids);
     }
+    triggerTableSync("Visit Drive Items", "SELECT * FROM visit_drive_items ORDER BY id DESC");
     res.json({ ok: true, deletedIds: ids });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 }
 
+async function uploadVisitDocument(req, res) {
+  const { name, dataUrl } = req.body || {};
+  if (!name || !dataUrl || typeof dataUrl !== "string" || !dataUrl.includes(",")) {
+    return res.status(400).json({ ok: false, error: "Invalid file payload" });
+  }
+  try {
+    const base64 = dataUrl.split(",")[1];
+    const buffer = Buffer.from(base64, "base64");
+    const uploadDir = path.join(__dirname, "..", "..", "uploads", "visits");
+    fs.mkdirSync(uploadDir, { recursive: true });
+    const safeName = String(name).replace(/[^a-zA-Z0-9._-]/g, "_");
+    const fileName = `${Date.now()}-${safeName}`;
+    fs.writeFileSync(path.join(uploadDir, fileName), buffer);
+
+    const baseUrl = process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`;
+    const url = `${baseUrl}/uploads/visits/${fileName}`;
+    res.json({ ok: true, name, url });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+}
+
 module.exports = {
+  uploadVisitDocument,
   postVisits,
   postVisitsBulk,
   deleteVisitsId,

@@ -45,7 +45,29 @@ function getFileIcon(item) {
 function readFileAsDataURL(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = async () => {
+      const dataUrl = reader.result;
+      try {
+        const token = api.getAuthToken ? api.getAuthToken() : '';
+        const res = await fetch('/api/visits/upload', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          credentials: 'include',
+          body: JSON.stringify({ name: file.name, dataUrl })
+        });
+        const data = await res.json();
+        if (res.ok && data?.ok && data.url) {
+          resolve(data.url);
+          return;
+        }
+      } catch (err) {
+        console.error('Upload failed, falling back to data URL:', err);
+      }
+      resolve(dataUrl);
+    };
     reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
     reader.readAsDataURL(file);
   });

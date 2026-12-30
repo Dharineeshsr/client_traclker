@@ -47,77 +47,18 @@ export function ManageUsers({
   const [subTab, setSubTab] = useState('faculties'); // 'faculties' | 'clients'
 
   return (
-    <div className="manage-users-container">
-      {/* Top Header / Mode Switcher */}
-      <div
-        className="tabs inline-tabs mb-lg"
-        style={{
-          display: 'flex',
-          gap: '0.6rem',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          background: 'var(--surface)',
-          padding: '0.5rem 0.75rem',
-          borderRadius: '10px',
-          border: '1px solid var(--border)',
-          marginBottom: '1.25rem'
-        }}
-      >
-        <button
-          type="button"
-          className={`training-tab-btn ${subTab === 'faculties' ? 'active' : ''}`}
-          onClick={() => setSubTab('faculties')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            padding: '7px 16px',
-            borderRadius: '7px',
-            fontSize: '0.9rem',
-            fontWeight: 600
-          }}
-        >
-          <Users size={16} />
-          <span>User Accounts &amp; Permissions</span>
-          <span className="badge-count">{faculties.length}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`training-tab-btn ${subTab === 'clients' ? 'active' : ''}`}
-          onClick={() => setSubTab('clients')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            padding: '7px 16px',
-            borderRadius: '7px',
-            fontSize: '0.9rem',
-            fontWeight: 600
-          }}
-        >
-          <Building2 size={16} />
-          <span>Client &amp; Training Directory</span>
-          <span className="badge-count">{clients.length}</span>
-        </button>
-      </div>
-
-      {/* Subtab 1: Faculty & Admin User Accounts + Role Permissions */}
-      {subTab === 'faculties' && (
-        <ManageFaculties
-          faculties={faculties}
-          allColleges={clients}
-          rolePermissions={rolePermissions}
-          onSaveRolePermissions={onSaveRolePermissions}
-          onSaveFaculty={onSaveFaculty}
-          onBulkSaveFaculties={onBulkSaveFaculties}
-          onDeleteFaculty={onDeleteFaculty}
-        />
-      )}
-
-      {/* Subtab 2: Clients, Catalog, Mapping, Trainers, Student Directory */}
-      {subTab === 'clients' && (
-        <ManageClients
+    <div className="manage-users-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {/* Faculty & Admin User Accounts + Role Permissions */}
+      <ManageFaculties
+        faculties={faculties}
+        allColleges={clients}
+        rolePermissions={rolePermissions}
+        onSaveRolePermissions={onSaveRolePermissions}
+        onSaveFaculty={onSaveFaculty}
+        onBulkSaveFaculties={onBulkSaveFaculties}
+        onDeleteFaculty={onDeleteFaculty}
+        clientsSection={
+          <ManageClients
           clients={clients}
           trainingPrograms={trainingPrograms}
           collegeTrainings={collegeTrainings}
@@ -148,7 +89,8 @@ export function ManageUsers({
           onPromoteStudents={onPromoteStudents}
           onToggleStudentsStatus={onToggleStudentsStatus}
         />
-      )}
+        }
+      />
     </div>
   );
 }

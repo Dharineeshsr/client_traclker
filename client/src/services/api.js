@@ -1,4 +1,45 @@
 const API_BASE = '/api';
+const TOKEN_KEY = 'client_tracker_token';
+
+export function getAuthToken() {
+  return localStorage.getItem(TOKEN_KEY) || '';
+}
+
+export function setAuthToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+export function clearAuthToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+const nativeFetch = window.fetch.bind(window);
+export function authFetch(url, options = {}) {
+  const token = getAuthToken();
+  const headers = new Headers(options.headers || {});
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  return nativeFetch(url, { ...options, headers });
+}
+const fetch = authFetch;
+
+export async function loginWithPassword(identifier, password) {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier, password })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Invalid credentials');
+  }
+  return data;
+}
 
 export async function fetchAllData() {
   const res = await fetch(`${API_BASE}/all`);

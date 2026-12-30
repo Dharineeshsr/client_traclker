@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { authFetch } from '../services/api';
 import {
   Award,
   CalendarCheck,
@@ -120,8 +121,8 @@ export default function Rewards({ colleges = [], API_URL = '' }) {
       setErrorMsg('');
       try {
         const [rewardsRes, calRes] = await Promise.all([
-          fetch(`${API_URL}/api/rewards`),
-          fetch(`${API_URL}/api/calendar-events`).catch(() => null)
+          authFetch(`${API_URL}/api/rewards`),
+          authFetch(`${API_URL}/api/calendar-events`).catch(() => null)
         ]);
         if (!rewardsRes.ok) throw new Error('Failed to load rewards');
         const data = await rewardsRes.json();
@@ -296,7 +297,7 @@ export default function Rewards({ colleges = [], API_URL = '' }) {
     setErrorMsg('');
 
     try {
-      const res = await fetch(`${API_URL}/api/rewards/remarks`, {
+      const res = await authFetch(`${API_URL}/api/rewards/remarks`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -349,7 +350,7 @@ export default function Rewards({ colleges = [], API_URL = '' }) {
     setErrorMsg('');
 
     try {
-      const res = await fetch(`${API_URL}/api/rewards`, {
+      const res = await authFetch(`${API_URL}/api/rewards`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -403,7 +404,7 @@ export default function Rewards({ colleges = [], API_URL = '' }) {
     setErrorMsg('');
 
     try {
-      const res = await fetch(`${API_URL}/api/rewards`, {
+      const res = await authFetch(`${API_URL}/api/rewards`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -442,7 +443,7 @@ export default function Rewards({ colleges = [], API_URL = '' }) {
   };
 
   const syncRewardEventToCalendar = async (clientName, year, type, dateValue, id) => {
-    const res = await fetch(`${API_URL}/api/calendar-events`, {
+    const res = await authFetch(`${API_URL}/api/calendar-events`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -461,7 +462,7 @@ export default function Rewards({ colleges = [], API_URL = '' }) {
 
     const reminderDate = getOneWeekPriorDate(dateValue);
     if (reminderDate) {
-      const remRes = await fetch(`${API_URL}/api/calendar-events`, {
+      const remRes = await authFetch(`${API_URL}/api/calendar-events`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -504,7 +505,7 @@ export default function Rewards({ colleges = [], API_URL = '' }) {
     setClearingDates(true);
     setErrorMsg('');
     try {
-      const res = await fetch(`${API_URL}/api/rewards/clear-dates`, {
+      const res = await authFetch(`${API_URL}/api/rewards/clear-dates`, {
         method: 'DELETE'
       });
       if (!res.ok) {

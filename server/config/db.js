@@ -105,8 +105,12 @@ async function initTables() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
+    // Rename legacy reports / report_clients tables if they exist
+    await pool.query(`RENAME TABLE reports TO acg_entry`).catch(() => {});
+    await pool.query(`RENAME TABLE report_clients TO acg_details`).catch(() => {});
+
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS reports (
+      CREATE TABLE IF NOT EXISTS acg_entry (
         id VARCHAR(64) NOT NULL PRIMARY KEY,
         faculty_id VARCHAR(64) NOT NULL,
         report_date DATE NOT NULL,
@@ -118,7 +122,7 @@ async function initTables() {
     `);
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS report_clients (
+      CREATE TABLE IF NOT EXISTS acg_details (
         id BIGINT AUTO_INCREMENT PRIMARY KEY,
         report_id VARCHAR(64) NOT NULL,
         client_name VARCHAR(120) NOT NULL,
@@ -137,40 +141,14 @@ async function initTables() {
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_report_id (report_id),
         INDEX idx_client_name (client_name),
-        FOREIGN KEY (report_id) REFERENCES reports (id) ON DELETE CASCADE
+        FOREIGN KEY (report_id) REFERENCES acg_entry (id) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS training_details (
-        id VARCHAR(64) NOT NULL PRIMARY KEY,
-        training_type ENUM('online', 'offline') NOT NULL DEFAULT 'online',
-        duration VARCHAR(80) NOT NULL DEFAULT '',
-        start_date VARCHAR(30) NULL DEFAULT '',
-        end_date VARCHAR(30) NULL DEFAULT '',
-        time VARCHAR(80) NOT NULL DEFAULT '',
-        college_name VARCHAR(120) NOT NULL,
-        year VARCHAR(60) NOT NULL DEFAULT '',
-        sem VARCHAR(50) NULL DEFAULT '',
-        training VARCHAR(255) NOT NULL,
-        strength VARCHAR(40) NOT NULL DEFAULT '',
-        trainer VARCHAR(120) NOT NULL DEFAULT '',
-        attendance LONGTEXT NULL,
-        assigned_ao_id VARCHAR(100) NULL DEFAULT '',
-        assigned_ao_name VARCHAR(150) NULL DEFAULT '',
-        attendance_deadline_date VARCHAR(50) NULL DEFAULT '',
-        attendance_end_date VARCHAR(50) NULL DEFAULT '',
-        attendance_deadline_time VARCHAR(50) NULL DEFAULT '',
-        extension_requests JSON NULL,
-        timing_history JSON NULL,
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_training_type (training_type),
-        INDEX idx_college_name (college_name)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `);
+    await pool.query("DROP TABLE IF EXISTS training_details").catch(() => {});
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS college_visits (
+      CREATE TABLE IF NOT EXISTS inbound_visits (
         id VARCHAR(64) NOT NULL PRIMARY KEY,
         visit_type ENUM('our_faculty', 'other_faculty') NOT NULL DEFAULT 'our_faculty',
         start_date VARCHAR(30) NULL DEFAULT '',
@@ -183,32 +161,48 @@ async function initTables() {
         document_name VARCHAR(255) NULL,
         document_url LONGTEXT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_visit_type (visit_type),
         INDEX idx_college_name (college_name)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS training_programs (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        name VARCHAR(255) NOT NULL UNIQUE,
-        syllabus_name VARCHAR(255) NULL,
-        syllabus_url LONGTEXT NULL,
+      CREATE TABLE IF NOT EXISTS outbound_visits (
+        id VARCHAR(64) NOT NULL PRIMARY KEY,
+        visit_type ENUM('our_faculty', 'other_faculty') NOT NULL DEFAULT 'other_faculty',
+        start_date VARCHAR(30) NULL DEFAULT '',
+        end_date VARCHAR(30) NULL DEFAULT '',
+        duration VARCHAR(80) NOT NULL DEFAULT '',
+        college_name VARCHAR(120) NOT NULL,
+        training VARCHAR(255) NOT NULL DEFAULT '',
+        strength VARCHAR(40) NOT NULL DEFAULT '',
+        details TEXT NULL,
+        document_name VARCHAR(255) NULL,
+        document_url LONGTEXT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_program_name (name)
+        INDEX idx_college_name (college_name)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
+    // Migrate legacy college_visits rows into inbound_visits / outbound_visits if present
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS college_trainings (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        college_name VARCHAR(120) NOT NULL,
-        training_name VARCHAR(255) NOT NULL,
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE KEY uniq_col_train (college_name, training_name),
-        INDEX idx_col (college_name)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `);
+      INSERT IGNORE INTO inbound_visits (id, visit_type, start_date, end_date, duration, college_name, training, strength, details, document_name, document_url, created_at)
+      SELECT id, 'our_faculty', start_date, end_date, duration, college_name, training, strength, details, document_name, document_url, created_at
+      FROM college_visits
+      WHERE visit_type = 'our_faculty' OR visit_type IS NULL
+    `).catch(() => {});
+
+    await pool.query(`
+      INSERT IGNORE INTO outbound_visits (id, visit_type, start_date, end_date, duration, college_name, training, strength, details, document_name, document_url, created_at)
+      SELECT id, 'other_faculty', start_date, end_date, duration, college_name, training, strength, details, document_name, document_url, created_at
+      FROM college_visits
+      WHERE visit_type = 'other_faculty'
+    `).catch(() => {});
+
+    await pool.query("DROP TABLE IF EXISTS college_visits").catch(() => {});
+
+    await pool.query("DROP TABLE IF EXISTS training_programs").catch(() => {});
+
+    await pool.query("DROP TABLE IF EXISTS college_trainings").catch(() => {});
 
     await pool.query(`
       CREATE TABLE IF NOT EXISTS grievance_resolutions (
@@ -231,8 +225,8 @@ async function initTables() {
     await ensureColumn("clients", "spoc_phone", "VARCHAR(40) NULL DEFAULT '' AFTER spoc_email");
     await ensureColumn("clients", "spoc_alt_phone", "VARCHAR(40) NULL DEFAULT '' AFTER spoc_phone");
 
-    await ensureColumn("report_clients", "act_y4_status", "VARCHAR(50) NULL DEFAULT '' AFTER act_y3_remarks");
-    await ensureColumn("report_clients", "act_y4_remarks", "TEXT NULL AFTER act_y4_status");
+    await ensureColumn("acg_details", "act_y4_status", "VARCHAR(50) NULL DEFAULT '' AFTER act_y3_remarks");
+    await ensureColumn("acg_details", "act_y4_remarks", "TEXT NULL AFTER act_y4_status");
 
     await pool.query(`ALTER TABLE users MODIFY COLUMN role VARCHAR(30) NOT NULL DEFAULT 'coordinator'`).catch(() => {});
     await ensureColumn("users", "first_name", "VARCHAR(60) NULL DEFAULT '' AFTER name");
@@ -243,91 +237,16 @@ async function initTables() {
     await ensureColumn("users", "phone", "VARCHAR(30) NULL DEFAULT '' AFTER gender");
     await ensureColumn("users", "avatar", "MEDIUMTEXT NULL AFTER phone");
 
-    await ensureColumn("training_programs", "syllabus_name", "VARCHAR(255) NULL");
-    await ensureColumn("training_programs", "syllabus_url", "LONGTEXT NULL");
+
 
     await pool.query(`ALTER TABLE grievance_resolutions MODIFY COLUMN id VARCHAR(150) NOT NULL`).catch(() => {});
     await pool.query(`ALTER TABLE grievance_resolutions MODIFY COLUMN updated_by VARCHAR(150) NULL DEFAULT ''`).catch(() => {});
 
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS trainers (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        name VARCHAR(120) NOT NULL UNIQUE,
-        expertise VARCHAR(255) NOT NULL DEFAULT '',
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `);
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS students (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        college_name VARCHAR(120) NOT NULL,
-        year VARCHAR(50) NOT NULL,
-        sem VARCHAR(30) NULL DEFAULT '',
-        batch VARCHAR(40) NULL DEFAULT '',
-        department VARCHAR(100) NOT NULL,
-        register_no VARCHAR(60) NULL DEFAULT '',
-        student_name VARCHAR(120) NOT NULL,
-        email VARCHAR(120) NULL DEFAULT '',
-        phone VARCHAR(30) NULL DEFAULT '',
-        status VARCHAR(20) NOT NULL DEFAULT 'active',
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_col_yr_dept (college_name, year, department)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `);
-    await ensureColumn("students", "sem", "VARCHAR(30) NULL DEFAULT '' AFTER year");
-    await ensureColumn("students", "batch", "VARCHAR(40) NULL DEFAULT '' AFTER sem");
-    await ensureColumn("students", "status", "VARCHAR(20) NOT NULL DEFAULT 'active' AFTER phone");
+    await pool.query("DROP TABLE IF EXISTS trainers").catch(() => {});
+    await pool.query("DROP TABLE IF EXISTS students").catch(() => {});
 
-    // Backfill default semester for existing students whose sem is blank
-    await pool.query(`
-      UPDATE students
-      SET sem = CASE year
-        WHEN 'First Year' THEN 'Sem 1'
-        WHEN 'Second Year' THEN 'Sem 3'
-        WHEN 'Third Year' THEN 'Sem 5'
-        WHEN 'Fourth Year' THEN 'Sem 7'
-        ELSE ''
-      END
-      WHERE (sem IS NULL OR sem = '') AND year IN ('First Year', 'Second Year', 'Third Year', 'Fourth Year')
-    `).catch(() => {});
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS student_promotions (
-        id VARCHAR(150) NOT NULL PRIMARY KEY,
-        college_name VARCHAR(120) NOT NULL,
-        mode VARCHAR(30) NOT NULL DEFAULT 'semester',
-        from_year VARCHAR(50) NOT NULL DEFAULT '',
-        from_sem VARCHAR(30) NOT NULL DEFAULT '',
-        to_year VARCHAR(50) NOT NULL DEFAULT '',
-        to_sem VARCHAR(30) NOT NULL DEFAULT '',
-        student_count INT NOT NULL DEFAULT 0,
-        promoted_by VARCHAR(150) NOT NULL DEFAULT '',
-        notes VARCHAR(255) NOT NULL DEFAULT '',
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_promo_college (college_name)
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS student_batches (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        name VARCHAR(40) NOT NULL UNIQUE,
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
-
-    // Seed default batches once if empty, and include any distinct existing student batches
-    const [[{ cnt: batchCnt }]] = await pool.query("SELECT COUNT(*) AS cnt FROM student_batches").catch(() => [[{ cnt: 1 }]]);
-    if (batchCnt === 0) {
-      await pool.query(`
-        INSERT IGNORE INTO student_batches (name)
-        VALUES ('2022-2026'), ('2023-2027'), ('2024-2028'), ('2025-2029')
-      `).catch(() => {});
-    }
-    await pool.query(`
-      INSERT IGNORE INTO student_batches (name)
-      SELECT DISTINCT TRIM(batch) FROM students WHERE batch IS NOT NULL AND TRIM(batch) <> ''
-    `).catch(() => {});
+    await pool.query("DROP TABLE IF EXISTS student_promotions").catch(() => {});
+    await pool.query("DROP TABLE IF EXISTS student_batches").catch(() => {});
 
     await ensureColumn("training_details", "attendance", "LONGTEXT NULL");
     await ensureColumn("training_details", "sem", "VARCHAR(50) NULL DEFAULT '' AFTER year");
@@ -343,22 +262,11 @@ async function initTables() {
     await ensureColumn("college_visits", "document_url", "LONGTEXT NULL AFTER document_name");
 
     // Ensure training_schedule table exists for Google Doc-style document storage
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS training_schedule (
-        id VARCHAR(150) PRIMARY KEY,
-        client_name VARCHAR(150) NULL DEFAULT '',
-        title VARCHAR(255) NOT NULL DEFAULT 'Training Schedule',
-        content LONGTEXT NULL,
-        updated_by VARCHAR(150) NULL DEFAULT '',
-        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    `).catch(() => {});
-    await pool.query(`ALTER TABLE training_schedule MODIFY COLUMN id VARCHAR(150) NOT NULL`).catch(() => {});
-    await ensureColumn("training_schedule", "client_name", "VARCHAR(150) NULL DEFAULT '' AFTER id");
+    await pool.query("DROP TABLE IF EXISTS training_schedule").catch(() => {});
 
-    // Ensure visit_notes table exists for visit documentation, custom notes, and uploaded attachments
+    // Ensure visit_id table exists for visit documentation, custom notes, and uploaded attachments
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS visit_notes (
+      CREATE TABLE IF NOT EXISTS visit_id (
         id VARCHAR(150) PRIMARY KEY,
         client_name VARCHAR(150) NULL DEFAULT '',
         title VARCHAR(255) NOT NULL DEFAULT 'Visit Notes & Documentation',
@@ -477,7 +385,7 @@ async function initTables() {
     `).catch(() => {});
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS client_rewards (
+      CREATE TABLE IF NOT EXISTS redemption (
         id INT AUTO_INCREMENT PRIMARY KEY,
         client_name VARCHAR(120) NOT NULL,
         year TINYINT NOT NULL,
@@ -491,15 +399,15 @@ async function initTables() {
     `);
 
     await pool.query(`
-      ALTER TABLE client_rewards ADD COLUMN remarks TEXT NULL
+      ALTER TABLE redemption ADD COLUMN remarks TEXT NULL
     `).catch(() => {});
 
     await pool.query(`
-      ALTER TABLE client_rewards ADD COLUMN ip1_redeemed TINYINT(1) NOT NULL DEFAULT 0
+      ALTER TABLE redemption ADD COLUMN ip1_redeemed TINYINT(1) NOT NULL DEFAULT 0
     `).catch(() => {});
 
     await pool.query(`
-      ALTER TABLE client_rewards ADD COLUMN ip2_redeemed TINYINT(1) NOT NULL DEFAULT 0
+      ALTER TABLE redemption ADD COLUMN ip2_redeemed TINYINT(1) NOT NULL DEFAULT 0
     `).catch(() => {});
 
     await pool.query(`
@@ -609,7 +517,6 @@ async function initTables() {
         INSERT INTO role_permissions (role, pages) VALUES
         ('admin', '["_crud","dashboard","dashboard_acg","dashboard_training","acg","acg:create","acg:update","acg_log","acg_log:create","acg_log:update","acg_submissions","acg_grievance","acg_grievance:update","training","training:create","training:update","training:delete","training_schedule","training_schedule:update","training_online","training_online:create","training_online:update","training_online:delete","training_offline","training_offline:create","training_offline:update","training_offline:delete","training_mark","training_mark:create","training_mark:update","training_summary","visits","visits:create","visits:update","visits:delete","visits_inbound","visits_inbound:create","visits_inbound:update","visits_inbound:delete","visits_outbound","visits_outbound:create","visits_outbound:update","visits_outbound:delete","visits_notes","visits_notes:create","visits_notes:update","visits_notes:delete","navigator","navigator:create","navigator:update","navigator:delete","master-filter","users","users:create","users:update","users:delete"]'),
         ('coordinator', '["_crud","dashboard","dashboard_acg","dashboard_training","acg","acg:create","acg:update","acg_log","acg_log:create","acg_log:update","acg_submissions","acg_grievance","acg_grievance:update","training","training:create","training:update","training:delete","training_schedule","training_schedule:update","training_online","training_online:create","training_online:update","training_online:delete","training_offline","training_offline:create","training_offline:update","training_offline:delete","training_mark","training_mark:create","training_mark:update","training_summary","visits","visits:create","visits:update","visits:delete","visits_inbound","visits_inbound:create","visits_inbound:update","visits_inbound:delete","visits_outbound","visits_outbound:create","visits_outbound:update","visits_outbound:delete","visits_notes","visits_notes:create","visits_notes:update","visits_notes:delete","navigator","master-filter"]'),
-        ('trainer', '["_crud","dashboard","dashboard_training","training","training_online","training_offline"]'),
         ('ao', '["_crud","training","training:create","training:update","training_mark","training_mark:create","training_mark:update"]')
       `).catch(() => {});
     }

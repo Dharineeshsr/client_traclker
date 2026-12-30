@@ -244,8 +244,8 @@ export function CallHistory({
           </select>
           <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
             <option value="all">All Call Types</option>
-            <option value="Outbound">Outbound</option>
-            <option value="Inbound">Inbound</option>
+            <option value="Outbound">Outgoing</option>
+            <option value="Inbound">Incoming</option>
           </select>
           <input
             type="date"
@@ -488,7 +488,7 @@ export function CallHistory({
                       }}
                     >
                       {log.callType === 'Inbound' ? <PhoneIncoming size={12} /> : <PhoneOutgoing size={12} />}
-                      <span>{log.callType || 'Outbound'}</span>
+                      <span>{log.callType === 'Inbound' ? 'Incoming' : 'Outgoing'}</span>
                     </span>
                   </td>
                   <td>

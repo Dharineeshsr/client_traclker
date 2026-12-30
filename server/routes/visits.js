@@ -3,6 +3,7 @@ const router = express.Router();
 const controller = require("../controllers/visitsController");
 
 router.post("/visits", controller.postVisits);
+router.post("/visits/upload", controller.uploadVisitDocument);
 router.post("/visits/bulk", controller.postVisitsBulk);
 router.delete("/visits/:id", controller.deleteVisitsId);
 router.post("/visits/bulk-delete", controller.postVisitsBulkDelete);

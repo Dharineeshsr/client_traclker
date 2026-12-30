@@ -120,8 +120,7 @@ export function Calendar({
   const [loading, setLoading] = useState(true);
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [collegeFilter, setCollegeFilter] = useState('all');
-  const [courseFilter, setCourseFilter] = useState('all');
-  const [trainerFilter, setTrainerFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
 
   // Today Summary state
   const todayKey = formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
@@ -247,8 +246,7 @@ export function Calendar({
     const filtered = events.filter((ev) => {
       if (priorityFilter !== 'all' && ev.priority !== priorityFilter) return false;
       if (collegeFilter !== 'all' && (ev.collegeName || '') !== collegeFilter) return false;
-      if (courseFilter !== 'all' && (ev.courseName || '') !== courseFilter) return false;
-      if (trainerFilter !== 'all' && (ev.trainerName || '') !== trainerFilter) return false;
+      if (categoryFilter !== 'all' && (ev.category || 'General') !== categoryFilter) return false;
       return true;
     });
 
@@ -273,7 +271,7 @@ export function Calendar({
       }
     }
     return map;
-  }, [events, priorityFilter, collegeFilter, courseFilter, trainerFilter]);
+  }, [events, priorityFilter, collegeFilter, categoryFilter]);
 
   // Build calendar grid cells for current viewMonth & viewYear
   const calendarCells = useMemo(() => {
@@ -608,8 +606,8 @@ export function Calendar({
             </select>
 
             <select
-              value={courseFilter}
-              onChange={(e) => setCourseFilter(e.target.value)}
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
               style={{
                 padding: '0.45rem 0.75rem',
                 borderRadius: '8px',
@@ -621,41 +619,19 @@ export function Calendar({
                 maxWidth: '170px'
               }}
             >
-              <option value="all">All Skills / Courses</option>
-              {courseOptions.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
+              <option value="all">All Categories</option>
+              <option value="General">General</option>
+              <option value="Training">Training</option>
             </select>
 
-            <select
-              value={trainerFilter}
-              onChange={(e) => setTrainerFilter(e.target.value)}
-              style={{
-                padding: '0.45rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid var(--border)',
-                background: 'var(--bg-primary)',
-                color: 'var(--text-primary)',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                maxWidth: '160px'
-              }}
-            >
-              <option value="all">All Trainers</option>
-              {trainerUsers.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
-
-            {(priorityFilter !== 'all' || collegeFilter !== 'all' || courseFilter !== 'all' || trainerFilter !== 'all') && (
+            {(priorityFilter !== 'all' || collegeFilter !== 'all' || categoryFilter !== 'all') && (
               <button
                 type="button"
                 className="btn btn-secondary"
                 onClick={() => {
                   setPriorityFilter('all');
                   setCollegeFilter('all');
-                  setCourseFilter('all');
-                  setTrainerFilter('all');
+                  setCategoryFilter('all');
                 }}
                 style={{ padding: '0.45rem 0.75rem', fontSize: '0.82rem', whiteSpace: 'nowrap' }}
                 title="Reset all calendar filters"
@@ -1633,32 +1609,26 @@ export function Calendar({
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                         Course / Skill Name
                       </label>
-                      <select
+                      <input
+                        type="text"
+                        placeholder="Enter Course / Skill Name"
                         value={form.courseName}
                         onChange={(e) => setForm({ ...form, courseName: e.target.value })}
                         style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}
-                      >
-                        <option value="">-- Select Course / Skill --</option>
-                        {courseOptions.map((c) => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
-                      </select>
+                      />
                     </div>
 
                     <div>
                       <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                         Trainer Name
                       </label>
-                      <select
+                      <input
+                        type="text"
+                        placeholder="Enter Trainer Name"
                         value={form.trainerName}
                         onChange={(e) => setForm({ ...form, trainerName: e.target.value })}
                         style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}
-                      >
-                        <option value="">-- Select Trainer --</option>
-                        {trainerUsers.map((name) => (
-                          <option key={name} value={name}>{name}</option>
-                        ))}
-                      </select>
+                      />
                     </div>
                   </div>
                 </div>

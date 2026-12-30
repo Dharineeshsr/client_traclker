@@ -4,7 +4,7 @@ const getRewards = async (req, res, next) => {
   try {
     await dbInitPromise;
     const [rows] = await pool.query(
-      "SELECT client_name, year, ip1_redemption_date, ip2_redemption_date, ip1_redeemed, ip2_redeemed, remarks, updated_at FROM client_rewards ORDER BY client_name ASC, year ASC"
+      "SELECT client_name, year, ip1_redemption_date, ip2_redemption_date, ip1_redeemed, ip2_redeemed, remarks, updated_at FROM redemption ORDER BY client_name ASC, year ASC"
     );
     res.json({ rewards: rows });
   } catch (err) {
@@ -33,7 +33,7 @@ const upsertReward = async (req, res, next) => {
     const r2 = ip2_redeemed ? 1 : 0;
 
     await pool.query(
-      `INSERT INTO client_rewards (client_name, year, ip1_redemption_date, ip2_redemption_date, ip1_redeemed, ip2_redeemed)
+      `INSERT INTO redemption (client_name, year, ip1_redemption_date, ip2_redemption_date, ip1_redeemed, ip2_redeemed)
        VALUES (?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          ip1_redemption_date = VALUES(ip1_redemption_date),
@@ -72,7 +72,7 @@ const upsertRewardRemarks = async (req, res, next) => {
     const cleanRemarks = typeof remarks === "string" ? remarks.trim() : "";
 
     await pool.query(
-      `INSERT INTO client_rewards (client_name, year, remarks)
+      `INSERT INTO redemption (client_name, year, remarks)
        VALUES (?, 1, ?)
        ON DUPLICATE KEY UPDATE
          remarks = VALUES(remarks)`,
@@ -92,7 +92,7 @@ const upsertRewardRemarks = async (req, res, next) => {
 const clearAllRewardDates = async (req, res, next) => {
   try {
     await pool.query(
-      "UPDATE client_rewards SET ip1_redemption_date = NULL, ip2_redemption_date = NULL"
+      "UPDATE redemption SET ip1_redemption_date = NULL, ip2_redemption_date = NULL"
     );
     res.json({ success: true });
   } catch (err) {

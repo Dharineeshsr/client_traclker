@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getAuthToken } from '../services/api';
 import * as XLSX from 'xlsx';
 import { Upload, Download, FileSpreadsheet, Building2, UserCheck, Users, Trash2, Edit, X, FileText, Paperclip, BookOpen, Phone } from 'lucide-react';
 import { VisitNotesDocuments } from './VisitNotesDocuments';
@@ -116,7 +117,29 @@ export function CollegeVisits({
         (file) =>
           new Promise((resolve) => {
             const reader = new FileReader();
-            reader.onload = (evt) => resolve({ name: file.name, url: evt.target.result });
+            reader.onload = async (evt) => {
+              const dataUrl = evt.target.result;
+              try {
+                const token = getAuthToken();
+                const res = await fetch('/api/visits/upload', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {})
+                  },
+                  credentials: 'include',
+                  body: JSON.stringify({ name: file.name, dataUrl })
+                });
+                const data = await res.json();
+                if (res.ok && data?.ok && data.url) {
+                  resolve({ name: data.name || file.name, url: data.url });
+                  return;
+                }
+              } catch (err) {
+                console.error('Upload failed, falling back to data URL:', err);
+              }
+              resolve({ name: file.name, url: dataUrl });
+            };
             reader.onerror = () => resolve(null);
             reader.readAsDataURL(file);
           })
@@ -235,7 +258,7 @@ export function CollegeVisits({
 
   const handleBulkDelete = () => {
     if (selectedIds.length === 0) return;
-    const tabLabel = subTab === 'our_faculty' ? 'Inbound Visits' : 'Outbound Visits';
+    const tabLabel = subTab === 'our_faculty' ? 'Outbound Visits' : 'Inbound Visits';
     if (
       window.confirm(
         `Are you sure you want to delete ${selectedIds.length} selected record(s) from ${tabLabel}?`
@@ -288,7 +311,7 @@ export function CollegeVisits({
   const handleExportExcel = () => {
     const workbook = XLSX.utils.book_new();
     const dateStr = new Date().toISOString().split('T')[0];
-    const sheetTitle = subTab === 'our_faculty' ? 'Inbound Visits' : 'Outbound Visits';
+    const sheetTitle = subTab === 'our_faculty' ? 'Outbound Visits' : 'Inbound Visits';
 
     const data = currentList.map((v) => ({
       'Start Date': v.startDate || '',
@@ -307,7 +330,7 @@ export function CollegeVisits({
 
   const handleDownloadSample = () => {
     const workbook = XLSX.utils.book_new();
-    const sheetTitle = subTab === 'our_faculty' ? 'Inbound Visits' : 'Outbound Visits';
+    const sheetTitle = subTab === 'our_faculty' ? 'Outbound Visits' : 'Inbound Visits';
 
     const sample = [
       {
@@ -390,7 +413,35 @@ export function CollegeVisits({
     e.target.value = '';
   };
 
-  const tabTitle = subTab === 'our_faculty' ? 'Inbound Visits' : subTab === 'other_faculty' ? 'Outbound Visits' : 'Visit Notes & Documents';
+  const handleDocumentClick = (e, doc) => {
+    if (!doc?.url) return;
+    if (doc.url.startsWith('data:')) {
+      e.preventDefault();
+      try {
+        const [header, base64] = doc.url.split(',');
+        const mimeMatch = header.match(/data:([^;]+)/);
+        const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: mime });
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = doc.name || 'Document';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+      } catch (err) {
+        console.error('Failed to open document:', err);
+      }
+    }
+  };
+
+  const tabTitle = subTab === 'our_faculty' ? 'Outbound Visits' : subTab === 'other_faculty' ? 'Inbound Visits' : 'Visit Notes & Documents';
 
   return (
     <div>
@@ -404,7 +455,7 @@ export function CollegeVisits({
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
           >
             <UserCheck size={15} />
-            <span>Inbound Visits</span>
+            <span>Outbound Visits</span>
             <span className="badge-count">{ourFacultyRows.length}</span>
           </button>
         )}
@@ -416,7 +467,7 @@ export function CollegeVisits({
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
           >
             <Users size={15} />
-            <span>Outbound Visits</span>
+            <span>Inbound Visits</span>
             <span className="badge-count">{otherFacultyRows.length}</span>
           </button>
         )}
@@ -786,8 +837,9 @@ export function CollegeVisits({
                                   key={`${doc.name}-${idx}`}
                                   href={doc.url}
                                   download={doc.name || 'Document'}
-                                  target="_blank"
+                                  target={doc.url?.startsWith('data:') ? undefined : '_blank'}
                                   rel="noopener noreferrer"
+                                  onClick={(e) => handleDocumentClick(e, doc)}
                                   className="btn btn-ghost btn-sm"
                                   style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', color: 'var(--primary)', padding: '0.2rem 0.4rem', fontSize: '0.78rem', width: 'fit-content' }}
                                   title={`Download / View ${doc.name || 'Document'}`}
@@ -871,8 +923,8 @@ export function CollegeVisits({
                     value={editingItem.visitType}
                     onChange={(e) => setEditingItem({ ...editingItem, visitType: e.target.value })}
                   >
-                    <option value="our_faculty">Inbound Visits</option>
-                    <option value="other_faculty">Outbound Visits</option>
+                    <option value="our_faculty">Outbound Visits</option>
+                    <option value="other_faculty">Inbound Visits</option>
                   </select>
                 </div>
 

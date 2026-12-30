@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
-import { UserPlus, Plus, Trash2, Edit2, Check, X, Shield, Users as UsersIcon, Mail, ShieldCheck, Search, Camera, Upload, Download, FileSpreadsheet, User } from 'lucide-react';
+import { UserPlus, Plus, Trash2, Edit2, Check, X, Shield, Users as UsersIcon, Mail, ShieldCheck, Search, Camera, Upload, Download, FileSpreadsheet, User, Building2 } from 'lucide-react';
 import { RolePermissionsManager } from './RolePermissionsManager';
 import UserAvatar from './UserAvatar';
 
 const ROLES = [
   { key: 'admin', label: 'Admin', desc: 'Full Privilege' },
-  { key: 'coordinator', label: 'Co-ordinator', desc: 'Manage ACG & Visits' },
-  { key: 'trainer', label: 'Trainer', desc: 'Training Dashboard & Details only' }
+  { key: 'coordinator', label: 'Co-ordinator', desc: 'Manage ACG & Visits' }
 ];
 
 export function ManageFaculties({
@@ -17,7 +16,8 @@ export function ManageFaculties({
   onSaveRolePermissions,
   onSaveFaculty,
   onBulkSaveFaculties,
-  onDeleteFaculty
+  onDeleteFaculty,
+  clientsSection = null
 }) {
   const [userSubTab, setUserSubTab] = useState('create'); // 'create' | 'directory' | 'permissions'
   // Form fields
@@ -521,6 +521,26 @@ export function ManageFaculties({
           <ShieldCheck size={15} />
           <span>Role Permissions</span>
         </button>
+
+        {clientsSection && (
+          <button
+            type="button"
+            className={`training-tab-btn ${userSubTab === 'clients' ? 'active' : ''}`}
+            onClick={() => setUserSubTab('clients')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '6px 14px',
+              borderRadius: '6px',
+              fontSize: '0.88rem',
+              fontWeight: 600
+            }}
+          >
+            <Building2 size={15} />
+            <span>Manage Clients</span>
+          </button>
+        )}
         </div>
 
         {/* User Excel Import / Export Actions */}
@@ -974,7 +994,7 @@ export function ManageFaculties({
                       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.6rem', background: '#ffffff', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
                         <UserAvatar
                           src={editAvatar}
-                          name={editName || 'User'}
+                          name={[editFirstName, editLastName].filter(Boolean).join(' ') || 'User'}
                           size={48}
                           border="2px solid var(--primary)"
                         />
@@ -1319,6 +1339,9 @@ export function ManageFaculties({
         />
       </div>
       )}
+
+      {/* SUB-TAB 4: MANAGE CLIENTS */}
+      {userSubTab === 'clients' && clientsSection}
     </div>
   );
 }

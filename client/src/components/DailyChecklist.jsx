@@ -538,7 +538,12 @@ export function DailyChecklist({ clients = [], initialReport = null, reportDate,
         canEdit && (
           <div className="submit-bar" style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
             {error && <p className="error-text" role="alert">{error}</p>}
-            <button type="submit" className="btn btn-primary btn-lg" disabled={isSubmitting}>
+            <button
+              type="submit"
+              className="btn btn-primary btn-lg"
+              disabled={isSubmitting || activeTabIndex < TASK_TABS.length - 1}
+              title={activeTabIndex < TASK_TABS.length - 1 ? 'Complete up to Task 3 to enable submission' : undefined}
+            >
               {isSubmitting ? 'Saving...' : isAdmin ? 'Save & Submit (Admin)' : 'Save & Submit Update'}
             </button>
             <button type="button" className="btn btn-ghost" onClick={resetForm} disabled={isSubmitting}>

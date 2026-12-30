@@ -16,7 +16,7 @@ const {
 
 async function getAll(req, res) {
   try {
-    const [users] = await pool.query("SELECT id, role, name, first_name AS firstName, last_name AS lastName, username, email, phone, password, department, dob, gender, avatar, clients FROM users");
+    const [users] = await pool.query("SELECT id, role, name, first_name AS firstName, last_name AS lastName, username, email, phone, department, dob, gender, avatar, clients FROM users");
     const [clientsRows] = await pool.query("SELECT name FROM clients ORDER BY name ASC");
     const [trainingProgramsRows] = await pool.query("SELECT id, name, syllabus_name AS syllabusName, syllabus_url AS syllabusUrl FROM training_programs ORDER BY name ASC").catch(() => [[]]);
     const [collegeTrainingsRows] = await pool.query("SELECT id, college_name AS collegeName, training_name AS trainingName FROM college_trainings ORDER BY training_name ASC").catch(() => [[]]);
@@ -24,11 +24,16 @@ async function getAll(req, res) {
     const [studentsRows] = await pool.query("SELECT id, college_name AS collegeName, year, sem, batch, status, department, register_no AS registerNo, student_name AS studentName, email, phone, created_at AS createdAt FROM students ORDER BY student_name ASC").catch(() => [[]]);
     const [studentPromotionRows] = await pool.query("SELECT id, college_name AS collegeName, mode, from_year AS fromYear, from_sem AS fromSem, to_year AS toYear, to_sem AS toSem, student_count AS studentCount, promoted_by AS promotedBy, notes, created_at AS createdAt FROM student_promotions ORDER BY created_at DESC LIMIT 100").catch(() => [[]]);
     const [studentBatchRows] = await pool.query("SELECT id, name, created_at AS createdAt FROM student_batches ORDER BY name ASC").catch(() => [[]]);
-    const [training] = await pool.query("SELECT id, training_type AS trainingType, duration, start_date AS startDate, end_date AS endDate, time, college_name AS collegeName, year, sem, training, strength, trainer, attendance, assigned_ao_id AS assignedAoId, assigned_ao_name AS assignedAoName, attendance_deadline_date AS attendanceDeadlineDate, attendance_end_date AS attendanceEndDate, attendance_deadline_time AS attendanceDeadlineTime, extension_requests AS extensionRequests, timing_history AS timingHistory, created_at AS createdAt FROM training_details ORDER BY created_at DESC");
-    const [visits] = await pool.query("SELECT id, visit_type AS visitType, start_date AS startDate, end_date AS endDate, duration, college_name AS collegeName, training, strength, details, document_name AS documentName, document_url AS documentUrl, created_at AS createdAt FROM college_visits ORDER BY created_at DESC");
+    const [training] = await pool.query("SELECT id, training_type AS trainingType, duration, start_date AS startDate, end_date AS endDate, time, college_name AS collegeName, year, sem, training, strength, trainer, attendance, assigned_ao_id AS assignedAoId, assigned_ao_name AS assignedAoName, attendance_deadline_date AS attendanceDeadlineDate, attendance_end_date AS attendanceEndDate, attendance_deadline_time AS attendanceDeadlineTime, extension_requests AS extensionRequests, timing_history AS timingHistory, created_at AS createdAt FROM training_details ORDER BY created_at DESC").catch(() => [[]]);
+    const [visits] = await pool.query(`
+      SELECT id, 'other_faculty' AS visitType, start_date AS startDate, end_date AS endDate, duration, college_name AS collegeName, training, strength, details, document_name AS documentName, document_url AS documentUrl, created_at AS createdAt FROM inbound_visits
+      UNION ALL
+      SELECT id, 'our_faculty' AS visitType, start_date AS startDate, end_date AS endDate, duration, college_name AS collegeName, training, strength, details, document_name AS documentName, document_url AS documentUrl, created_at AS createdAt FROM outbound_visits
+      ORDER BY createdAt DESC
+    `);
     const [resolutions] = await pool.query("SELECT id, report_id AS reportId, client_name AS clientName, report_date AS reportDate, status, remarks, updated_by AS updatedBy, updated_at AS updatedAt FROM grievance_resolutions").catch(() => [[]]);
     const [scheduleRows] = await pool.query("SELECT id, client_name AS clientName, title, content, updated_by AS updatedBy, updated_at AS updatedAt FROM training_schedule").catch(() => [[]]);
-    const [visitNotesRows] = await pool.query("SELECT id, client_name AS clientName, title, content, documents, updated_by AS updatedBy, updated_at AS updatedAt FROM visit_notes").catch(() => [[]]);
+    const [visitNotesRows] = await pool.query("SELECT id, client_name AS clientName, title, content, documents, updated_by AS updatedBy, updated_at AS updatedAt FROM visit_id").catch(() => [[]]);
     const [visitDriveRows] = await pool.query(
       `SELECT id, item_type AS itemType, parent_id AS parentId, name, college_name AS collegeName, hint, color, mime_type AS mimeType, file_size AS fileSize, content,
        (file_url IS NOT NULL AND file_url != '') AS hasFile,
@@ -46,9 +51,9 @@ async function getAll(req, res) {
        LIMIT 100`
     ).catch(() => [[]]);
 
-    const [reports] = await pool.query("SELECT id, faculty_id AS facultyId, DATE_FORMAT(report_date, '%Y-%m-%d') AS date, updated_at AS updatedAt FROM reports ORDER BY report_date DESC");
-    const [clientItems] = await pool.query("SELECT report_id, client_name, act_y1_status, act_y1_remarks, act_y2_status, act_y2_remarks, act_y3_status, act_y3_remarks, act_y4_status, act_y4_remarks, calendar_status, calendar_remarks, grievance_status, grievance FROM report_clients").catch(() => {
-      return pool.query("SELECT report_id, client_name, act_y1_status, act_y1_remarks, act_y2_status, act_y2_remarks, act_y3_status, act_y3_remarks, calendar_status, calendar_remarks, grievance_status, grievance FROM report_clients");
+    const [reports] = await pool.query("SELECT id, faculty_id AS facultyId, DATE_FORMAT(report_date, '%Y-%m-%d') AS date, updated_at AS updatedAt FROM acg_entry ORDER BY report_date DESC");
+    const [clientItems] = await pool.query("SELECT report_id, client_name, act_y1_status, act_y1_remarks, act_y2_status, act_y2_remarks, act_y3_status, act_y3_remarks, act_y4_status, act_y4_remarks, calendar_status, calendar_remarks, grievance_status, grievance FROM acg_details").catch(() => {
+      return pool.query("SELECT report_id, client_name, act_y1_status, act_y1_remarks, act_y2_status, act_y2_remarks, act_y3_status, act_y3_remarks, calendar_status, calendar_remarks, grievance_status, grievance FROM acg_details");
     });
     const [rolePermRows] = await pool.query("SELECT role, pages FROM role_permissions").catch(() => [[]]);
     const [navigatorRows] = await pool.query(
@@ -178,7 +183,7 @@ async function postReports(req, res) {
 
     // Check if a report already exists for this ID or for this faculty & date
     const [existingReports] = await conn.query(
-      "SELECT id FROM reports WHERE id = ? OR (faculty_id = ? AND DATE(report_date) = DATE(?)) LIMIT 1",
+      "SELECT id FROM acg_entry WHERE id = ? OR (faculty_id = ? AND DATE(report_date) = DATE(?)) LIMIT 1",
       [report.id || "", report.facultyId, reportDate]
     );
 
@@ -186,19 +191,19 @@ async function postReports(req, res) {
     if (existingReports.length > 0) {
       actualReportId = existingReports[0].id;
       await conn.query(
-        "UPDATE reports SET report_date = ?, updated_at = NOW() WHERE id = ?",
+        "UPDATE acg_entry SET report_date = ?, updated_at = NOW() WHERE id = ?",
         [reportDate, actualReportId]
       );
     } else {
       actualReportId = report.id || `r-${Date.now()}`;
       await conn.query(
-        "INSERT INTO reports (id, faculty_id, report_date, updated_at) VALUES (?, ?, ?, NOW())",
+        "INSERT INTO acg_entry (id, faculty_id, report_date, updated_at) VALUES (?, ?, ?, NOW())",
         [actualReportId, report.facultyId, reportDate]
       );
     }
 
     // Delete existing client items for this report in MySQL
-    await conn.query("DELETE FROM report_clients WHERE report_id = ?", [actualReportId]);
+    await conn.query("DELETE FROM acg_details WHERE report_id = ?", [actualReportId]);
 
     // Insert updated client items into MySQL
     if (Array.isArray(report.clients) && report.clients.length > 0) {
@@ -226,7 +231,7 @@ async function postReports(req, res) {
       });
 
       await conn.query(
-        `INSERT INTO report_clients (
+        `INSERT INTO acg_details (
           report_id, client_name,
           act_y1_status, act_y1_remarks,
           act_y2_status, act_y2_remarks,
@@ -258,7 +263,7 @@ async function postReports(req, res) {
           ];
         });
         return conn.query(
-          `INSERT INTO report_clients (
+          `INSERT INTO acg_details (
             report_id, client_name,
             act_y1_status, act_y1_remarks,
             act_y2_status, act_y2_remarks,
@@ -337,8 +342,8 @@ async function deleteReport(req, res) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    await conn.query("DELETE FROM report_clients WHERE report_id = ?", [id]);
-    const [result] = await conn.query("DELETE FROM reports WHERE id = ?", [id]);
+    await conn.query("DELETE FROM acg_details WHERE report_id = ?", [id]);
+    const [result] = await conn.query("DELETE FROM acg_entry WHERE id = ?", [id]);
     await conn.commit();
 
     if (result.affectedRows === 0) {
@@ -363,7 +368,7 @@ async function deleteGrievance(req, res) {
   try {
     await conn.beginTransaction();
     await conn.query(
-      "UPDATE report_clients SET grievance = '', grievance_status = '' WHERE report_id = ? AND client_name = ?",
+      "UPDATE acg_details SET grievance = '', grievance_status = '' WHERE report_id = ? AND client_name = ?",
       [reportId, clientName]
     );
     if (reportDate) {
@@ -391,8 +396,8 @@ async function bulkDeleteReports(req, res) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    await conn.query("DELETE FROM report_clients WHERE report_id IN (?)", [ids]);
-    const [result] = await conn.query("DELETE FROM reports WHERE id IN (?)", [ids]);
+    await conn.query("DELETE FROM acg_details WHERE report_id IN (?)", [ids]);
+    const [result] = await conn.query("DELETE FROM acg_entry WHERE id IN (?)", [ids]);
     await conn.commit();
     res.json({ ok: true, deletedCount: result.affectedRows });
   } catch (err) {
@@ -415,7 +420,7 @@ async function bulkDeleteGrievances(req, res) {
     for (const item of items) {
       if (!item?.reportId || !item?.clientName) continue;
       await conn.query(
-        "UPDATE report_clients SET grievance = '', grievance_status = '' WHERE report_id = ? AND client_name = ?",
+        "UPDATE acg_details SET grievance = '', grievance_status = '' WHERE report_id = ? AND client_name = ?",
         [item.reportId, item.clientName]
       );
       if (item.reportDate) {

@@ -823,18 +823,6 @@ export function ManageClients({
         </button>
         */}
 
-        {/* Hidden: Student Directory tab
-        <button
-          type="button"
-          className={`training-tab-btn ${activeTab === 'students' ? 'active' : ''}`}
-          onClick={() => setActiveTab('students')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-        >
-          <Users size={15} />
-          <span>Student Directory</span>
-          <span className="badge-count">{(students || []).length}</span>
-        </button>
-        */}
       </div>
 
       {/* =========================================================================

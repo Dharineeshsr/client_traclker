@@ -106,7 +106,6 @@ const SEED_USERS = [
   }
 ];
 
-const SHOW_TRAINING_DETAILS = false;
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => {
@@ -147,7 +146,6 @@ export default function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         const roleLower = (parsed.role || '').toLowerCase();
-        if (roleLower === 'ao') return 'mark-attendance';
         if (roleLower === 'trainer') return 'dashboard';
       }
     } catch (e) { }
@@ -221,16 +219,16 @@ export default function App() {
         })
         .catch(() => { });
     }
-    loadData();
+    if (api.getAuthToken()) {
+      loadData();
+    }
     const saved = localStorage.getItem('client_tracker_session');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         setCurrentUser(parsed);
         const roleLower = (parsed.role || '').toLowerCase();
-        if (roleLower === 'ao') {
-          setActivePanel('mark-attendance');
-        } else if (roleLower === 'trainer') {
+        if (roleLower === 'trainer') {
           setActivePanel('dashboard');
           setDashboardTab('training');
         }
@@ -265,9 +263,7 @@ export default function App() {
     localStorage.setItem('client_tracker_session', JSON.stringify(user));
     const roleLower = (user.role || '').toLowerCase();
     const perms = (portalData.rolePermissions || {})[roleLower];
-    if (roleLower === 'ao') {
-      setActivePanel('mark-attendance');
-    } else if (roleLower === 'trainer') {
+    if (roleLower === 'trainer') {
       setActivePanel('dashboard');
       setDashboardTab('training');
     } else if (perms && perms.length > 0 && !perms.includes('dashboard')) {
@@ -395,9 +391,6 @@ export default function App() {
     }
 
     // Default hardcoded fallbacks
-    if (role === 'ao') {
-      return ['training', 'training_mark', 'mark-attendance'].includes(pageId);
-    }
     if (role === 'trainer') {
       return ['dashboard', 'dashboard_training', 'training-dashboard', 'training', 'training_online', 'training_offline'].includes(pageId);
     }
@@ -449,9 +442,6 @@ export default function App() {
       return false;
     }
 
-    if (role === 'ao') {
-      return ['training', 'training_mark', 'mark-attendance'].includes(pageId) && ['create', 'update'].includes(action);
-    }
     if (role === 'trainer') {
       return false;
     }
@@ -486,42 +476,25 @@ export default function App() {
     }
   };
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError('');
 
-    const term = usernameInput.trim().toLowerCase();
-    const user = (portalData.users || []).find((u) => {
-      const matchUsername = (u.username || '').toLowerCase() === term;
-      const matchEmail = (u.email || '').toLowerCase() === term;
-      return (matchUsername || matchEmail) && u.password === passwordInput;
-    });
-
-    if (user) {
-      completeUserSignIn(user);
-    } else {
-      // Fallback default admin
-      if ((term === 'admin' || term === 'admin@gmail.com') && passwordInput === 'admin123') {
-        const adminUser = {
-          id: 'u-admin',
-          role: 'admin',
-          name: 'System Admin',
-          username: 'admin',
-          email: 'admin@gmail.com',
-          department: 'Administration',
-          clients: []
-        };
-        setCurrentUser(adminUser);
-        localStorage.setItem('client_tracker_session', JSON.stringify(adminUser));
-        setActivePanel('dashboard');
-      } else {
-        setLoginError('Invalid credentials. Check username/email or password.');
+    try {
+      const res = await api.loginWithPassword(usernameInput.trim(), passwordInput);
+      if (res.token) {
+        api.setAuthToken(res.token);
       }
+      completeUserSignIn(res.user);
+      loadData();
+    } catch (err) {
+      setLoginError(err.message || 'Invalid credentials. Check username/email or password.');
     }
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
+    api.clearAuthToken();
     localStorage.removeItem('client_tracker_session');
   };
 
@@ -541,7 +514,9 @@ export default function App() {
       const res = await api.saveReport(payload, currentUser);
       if (res.ok) {
         showToast('✓ Daily tasks saved successfully!');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
         return true;
       }
       return false;
@@ -564,7 +539,9 @@ export default function App() {
             localStorage.setItem('client_tracker_session', JSON.stringify(updatedSession));
           } catch (e) { }
         }
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error saving user: ' + err.message);
@@ -576,7 +553,9 @@ export default function App() {
       const res = await api.deleteUser(id);
       if (res.ok) {
         showToast('✓ Faculty deleted.');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting faculty: ' + err.message);
@@ -591,7 +570,9 @@ export default function App() {
           ? `✓ Imported ${res.count} user(s) (${res.skipped} skipped missing name/username/password).`
           : `✓ Imported ${res.count} user(s) successfully!`;
         showToast(msg);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error importing users: ' + err.message);
@@ -603,7 +584,9 @@ export default function App() {
       const res = await api.addClient(name);
       if (res.ok) {
         showToast(`✓ Client "${name}" added.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error adding client: ' + err.message);
@@ -615,7 +598,9 @@ export default function App() {
       const res = await api.deleteClient(name);
       if (res.ok) {
         showToast(`✓ Client "${name}" removed.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting client: ' + err.message);
@@ -628,7 +613,9 @@ export default function App() {
       const res = await api.addTrainingProgram(name, syllabusName, syllabusUrl);
       if (res.ok) {
         showToast(`✓ Training program "${name}" added to catalog.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error adding training program: ' + err.message);
@@ -640,7 +627,9 @@ export default function App() {
       const res = await api.updateTrainingProgram(id, name, syllabusName, syllabusUrl);
       if (res.ok) {
         showToast(`✓ Updated training program "${name}".`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error updating training program: ' + err.message);
@@ -652,7 +641,9 @@ export default function App() {
       const res = await api.deleteTrainingProgram(id);
       if (res.ok) {
         showToast(`✓ Removed training program "${name}".`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting training program: ' + err.message);
@@ -664,7 +655,9 @@ export default function App() {
       const res = await api.addCollegeTraining(collegeName, trainingName);
       if (res.ok) {
         showToast(`✓ Mapped "${trainingName}" to ${collegeName}`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error mapping training: ' + err.message);
@@ -676,7 +669,9 @@ export default function App() {
       const res = await api.bulkAddCollegeTrainings(collegeName, trainingNames);
       if (res.ok) {
         showToast(`✓ Mapped ${trainingNames.length} training(s) to ${collegeName}`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error mapping trainings: ' + err.message);
@@ -688,7 +683,9 @@ export default function App() {
       const res = await api.syncCollegeTrainings(collegeName, trainingNames);
       if (res.ok) {
         showToast(`✓ Successfully mapped ${trainingNames.length} training(s) for ${collegeName}.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error saving mapped trainings: ' + err.message);
@@ -700,7 +697,9 @@ export default function App() {
       const res = await api.updateCollegeTraining(id, collegeName, trainingName);
       if (res.ok) {
         showToast(`✓ Updated training mapping to "${trainingName}"`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error updating training mapping: ' + err.message);
@@ -712,7 +711,9 @@ export default function App() {
       const res = await api.deleteCollegeTraining(id);
       if (res.ok) {
         showToast(`✓ Removed "${trainingName}" mapping.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error removing training mapping: ' + err.message);
@@ -725,7 +726,9 @@ export default function App() {
       const res = await api.addTrainer(name, expertise);
       if (res.ok) {
         showToast(`✓ Trainer "${name}" added.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error adding trainer: ' + err.message);
@@ -737,7 +740,9 @@ export default function App() {
       const res = await api.updateTrainer(id, name, expertise);
       if (res.ok) {
         showToast(`✓ Updated trainer "${name}".`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error updating trainer: ' + err.message);
@@ -749,7 +754,9 @@ export default function App() {
       const res = await api.deleteTrainer(id);
       if (res.ok) {
         showToast(`✓ Removed trainer "${name}".`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting trainer: ' + err.message);
@@ -762,7 +769,9 @@ export default function App() {
       const res = await api.addStudent(student);
       if (res.ok) {
         showToast(`✓ Student "${student.studentName}" added.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error adding student: ' + err.message);
@@ -774,7 +783,9 @@ export default function App() {
       const res = await api.bulkAddStudents(studentsList);
       if (res.ok) {
         showToast(`✓ Imported ${studentsList.length} students successfully!`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error importing students: ' + err.message);
@@ -786,7 +797,9 @@ export default function App() {
       const res = await api.updateStudent(id, student);
       if (res.ok) {
         showToast(`✓ Updated student "${student.studentName}".`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error updating student: ' + err.message);
@@ -798,7 +811,9 @@ export default function App() {
       const res = await api.deleteStudent(id);
       if (res.ok) {
         showToast(`✓ Removed student "${name}".`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting student: ' + err.message);
@@ -810,7 +825,9 @@ export default function App() {
       const res = await api.bulkDeleteStudents(ids);
       if (res.ok) {
         showToast(`✓ Deleted ${ids.length} students.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting students: ' + err.message);
@@ -964,7 +981,9 @@ export default function App() {
       }
     } catch (err) {
       alert('Error saving Easy Navigator: ' + err.message);
+      if (api.getAuthToken()) {
       loadData();
+    }
     }
   };
 
@@ -977,7 +996,9 @@ export default function App() {
       const res = await api.saveTrainingRow(enrichedRow);
       if (res.ok) {
         showToast('✓ Training record saved successfully!');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error saving training: ' + err.message);
@@ -1020,7 +1041,9 @@ export default function App() {
       const res = await api.bulkSaveTrainingRows(rows);
       if (res.ok) {
         showToast(`✓ Bulk imported ${rows.length} training records!`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error importing Excel: ' + err.message);
@@ -1032,7 +1055,9 @@ export default function App() {
       const res = await api.deleteTrainingRow(id);
       if (res.ok) {
         showToast('✓ Training record removed.');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting training: ' + err.message);
@@ -1044,7 +1069,9 @@ export default function App() {
       const res = await api.bulkDeleteTrainingRows(ids);
       if (res.ok) {
         showToast(`✓ Removed ${ids.length} training records.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error bulk deleting training: ' + err.message);
@@ -1057,7 +1084,9 @@ export default function App() {
       const res = await api.saveVisitRow(visitRow);
       if (res.ok) {
         showToast('✓ College visit record saved!');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error saving visit: ' + err.message);
@@ -1069,7 +1098,9 @@ export default function App() {
       const res = await api.bulkSaveVisitRows(rows);
       if (res.ok) {
         showToast(`✓ Bulk imported ${rows.length} college visit records!`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error importing Excel: ' + err.message);
@@ -1081,7 +1112,9 @@ export default function App() {
       const res = await api.deleteVisitRow(id);
       if (res.ok) {
         showToast('✓ College visit record removed.');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting visit: ' + err.message);
@@ -1093,7 +1126,9 @@ export default function App() {
       const res = await api.bulkDeleteVisitRows(ids);
       if (res.ok) {
         showToast(`✓ Removed ${ids.length} visit records.`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error bulk deleting visits: ' + err.message);
@@ -1106,7 +1141,9 @@ export default function App() {
       const res = await api.saveGrievanceResolution(resolutionPayload);
       if (res.ok) {
         showToast('✓ Grievance resolution updated.');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error saving grievance resolution: ' + err.message);
@@ -1120,7 +1157,9 @@ export default function App() {
       if (res.ok) {
         setSelectedReportIds((prev) => prev.filter((id) => id !== report.id));
         showToast('✓ Submission deleted.');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting submission: ' + err.message);
@@ -1135,7 +1174,9 @@ export default function App() {
       if (res.ok) {
         setSelectedReportIds([]);
         showToast(`✓ Deleted ${selectedReportIds.length} submission(s).`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting submissions: ' + err.message);
@@ -1161,7 +1202,9 @@ export default function App() {
       );
       if (res.ok) {
         showToast(`✓ Deleted ${items.length} grievance(s).`);
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting grievances: ' + err.message);
@@ -1178,7 +1221,9 @@ export default function App() {
       });
       if (res.ok) {
         showToast('✓ Grievance deleted.');
-        loadData();
+        if (api.getAuthToken()) {
+      loadData();
+    }
       }
     } catch (err) {
       alert('Error deleting grievance: ' + err.message);
@@ -1416,55 +1461,45 @@ export default function App() {
               <div style={{ flex: 1, height: '1px', background: 'var(--border)' }}></div>
             </div>
 
-            {/* Google Sign In Container & Button */}
+            {/* Google Sign In Button (temporarily unavailable) */}
             <div id="google-signin-btn-container" style={{ width: '100%', minHeight: '44px', display: 'flex', justifyContent: 'center' }}>
-              <div
-                id="google-rendered-btn"
+              <button
+                type="button"
+                className="btn btn-full"
+                onClick={() => setLoginError('Google sign in is temporarily unavailable. Please use the username and password login method.')}
                 style={{
-                  display: googleBtnReady ? 'flex' : 'none',
+                  background: '#ffffff',
+                  color: '#3c4043',
+                  border: '1px solid #dadce0',
+                  borderRadius: '8px',
+                  padding: '0.65rem 1rem',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
                   justifyContent: 'center',
-                  width: '100%'
+                  gap: '0.75rem',
+                  boxShadow: '0 1px 3px rgba(60,64,67, 0.08)',
+                  cursor: 'pointer',
+                  transition: 'background 0.2s, box-shadow 0.2s'
                 }}
-              />
-              {!googleBtnReady && (
-                <button
-                  type="button"
-                  className="btn btn-full"
-                  onClick={handleDirectGoogleSignIn}
-                  style={{
-                    background: '#ffffff',
-                    color: '#3c4043',
-                    border: '1px solid #dadce0',
-                    borderRadius: '8px',
-                    padding: '0.65rem 1rem',
-                    fontSize: '0.92rem',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.75rem',
-                    boxShadow: '0 1px 3px rgba(60,64,67, 0.08)',
-                    cursor: 'pointer',
-                    transition: 'background 0.2s, box-shadow 0.2s'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = '#f8fafd';
-                    e.currentTarget.style.boxShadow = '0 2px 6px rgba(60,64,67, 0.15)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = '#ffffff';
-                    e.currentTarget.style.boxShadow = '0 1px 3px rgba(60,64,67, 0.08)';
-                  }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 18 18">
-                    <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z" />
-                    <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z" />
-                    <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z" />
-                    <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z" />
-                  </svg>
-                  <span>Sign in with Google</span>
-                </button>
-              )}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = '#f8fafd';
+                  e.currentTarget.style.boxShadow = '0 2px 6px rgba(60,64,67, 0.15)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = '#ffffff';
+                  e.currentTarget.style.boxShadow = '0 1px 3px rgba(60,64,67, 0.08)';
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 18 18">
+                  <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z" />
+                  <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z" />
+                  <path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.55 0 9s.348 2.825.957 4.039l3.007-2.332z" />
+                  <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z" />
+                </svg>
+                <span>Sign in with Google</span>
+              </button>
             </div>
           </form>
         </section>
@@ -1476,25 +1511,6 @@ export default function App() {
   const allColleges = portalData.customClients || [];
   const facultyClients = currentUser?.clients && currentUser.clients.length > 0 ? currentUser.clients : allColleges;
   const activeColleges = currentUser?.role === 'admin' ? allColleges : facultyClients;
-
-  // Filter training details and students for AO (or users with specific mapped colleges)
-  const isAO = (currentUser?.role || '').toLowerCase() === 'ao';
-  const permittedColleges = (isAO && currentUser?.clients && currentUser.clients.length > 0)
-    ? currentUser.clients
-    : allColleges;
-
-  const aoTrainingDetails = isAO
-    ? (portalData.trainingDetails || []).filter((t) => {
-      // Match if explicitly assigned to this AO, or matches the AO's mapped colleges
-      const isDirectlyAssigned = t.assignedAoId === currentUser?.id;
-      const matchesCollege = permittedColleges.some((c) => (t.collegeName || '').trim().toLowerCase() === c.trim().toLowerCase());
-      return isDirectlyAssigned || matchesCollege;
-    })
-    : (portalData.trainingDetails || []);
-
-  const aoStudents = isAO
-    ? (portalData.students || []).filter((s) => permittedColleges.some((c) => (s.collegeName || '').trim().toLowerCase() === c.trim().toLowerCase()))
-    : (portalData.students || []);
 
   // Filtered reports for Admin
   const filteredSubmissions = (portalData.reports || [])
@@ -1705,9 +1721,7 @@ export default function App() {
                 ? 'CO-ORDINATOR'
                 : currentUser?.role === 'trainer'
                   ? 'TRAINER'
-                  : currentUser?.role === 'ao'
-                    ? 'AO'
-                    : (currentUser?.role || 'USER').toUpperCase()}
+                  : (currentUser?.role || 'USER').toUpperCase()}
             </span>
           </div>
         </div>
@@ -1805,18 +1819,6 @@ export default function App() {
                     <span>ACG Details</span>
                   </button>
                 </li>
-                {SHOW_TRAINING_DETAILS && (
-                  <li>
-                    <button
-                      type="button"
-                      className={`admin-nav-btn ${(activePanel === 'training' || activePanel === 'mark-attendance') ? 'active' : ''}`}
-                      onClick={() => setActivePanel('training')}
-                    >
-                      <span className="nav-icon"><GraduationCap size={17} /></span>
-                      <span>Training Details</span>
-                    </button>
-                  </li>
-                )}
                 <li>
                   <button
                     type="button"
@@ -1897,8 +1899,7 @@ export default function App() {
                     collegeVisits: portalData.collegeVisits || [],
                     visitDriveItems: portalData.visitDriveItems || [],
                     grievanceResolutions: portalData.grievanceResolutions || [],
-                    navigatorTables: portalData.navigatorTables || [],
-                    showTrainingDetails: SHOW_TRAINING_DETAILS
+                    navigatorTables: portalData.navigatorTables || []
                   }}
                 />
               </section>
@@ -2056,44 +2057,9 @@ export default function App() {
                       </p>
                       <div className="dashboard-nav-card-meta">
                         <span className="dashboard-nav-meta-tag">{allColleges.length} Colleges Tracked</span>
-                        {false && (
-                          <span className="dashboard-nav-meta-link">
-                            Open ACG Dashboard <ArrowRight size={14} />
-                          </span>
-                        )}
                       </div>
                     </div>
                   </div>
-
-                  {false && (
-                    <div
-                      className={`dashboard-nav-card ${dashboardTab === 'training' ? 'active' : ''}`}
-                      onClick={() => {
-                        setDashboardTab('training');
-                      }}
-                    >
-                      <div className="dashboard-nav-card-icon" style={{ background: 'linear-gradient(135deg, #f5f3ff, #ede9fe)', color: '#7c3aed' }}>
-                        <GraduationCap size={26} />
-                      </div>
-                      <div className="dashboard-nav-card-info">
-                        <div className="dashboard-nav-card-header">
-                          <h3>Training Dashboard</h3>
-                          <span className="dashboard-card-status-pill">
-                            {dashboardTab === 'training' ? 'Active View' : 'Switch'}
-                          </span>
-                        </div>
-                        <p className="dashboard-nav-card-desc">
-                          Offline &amp; online sessions, student strength, attendees count &amp; trainer metrics
-                        </p>
-                        <div className="dashboard-nav-card-meta">
-                          <span className="dashboard-nav-meta-tag">{trainingCoursesCount} Training Courses</span>
-                          <span className="dashboard-nav-meta-link">
-                            Open Training Dashboard <ArrowRight size={14} />
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 {/* VIEW 1: ACG DASHBOARD */}
@@ -2489,18 +2455,6 @@ export default function App() {
                     </button>
                   </li>
                 )}
-                {SHOW_TRAINING_DETAILS && (isPagePermitted('training') || isPagePermitted('mark-attendance')) && (
-                  <li>
-                    <button
-                      type="button"
-                      className={`faculty-nav-btn ${(activePanel === 'training' || activePanel === 'mark-attendance') ? 'active' : ''}`}
-                      onClick={() => setActivePanel('training')}
-                    >
-                      <span className="nav-icon"><GraduationCap size={17} /></span>
-                      <span>Training Details</span>
-                    </button>
-                  </li>
-                )}
                 {isPagePermitted('visits') && (
                   <li>
                     <button
@@ -2581,8 +2535,7 @@ export default function App() {
                     collegeVisits: portalData.collegeVisits || [],
                     visitDriveItems: portalData.visitDriveItems || [],
                     grievanceResolutions: portalData.grievanceResolutions || [],
-                    navigatorTables: portalData.navigatorTables || [],
-                    showTrainingDetails: SHOW_TRAINING_DETAILS
+                    navigatorTables: portalData.navigatorTables || []
                   } : null}
                 />
               </section>
@@ -2620,7 +2573,7 @@ export default function App() {
             )}
 
             {/* PANEL: COMBINED DASHBOARD FOR FACULTY / CO-ORDINATOR / TRAINER */}
-            {(activePanel === 'dashboard' || activePanel === 'training-dashboard') && !isAO && (
+            {(activePanel === 'dashboard' || activePanel === 'training-dashboard') && (
               <section className="faculty-panel">
                 {/* 2 Switcher Cards at the Top (shown if permitted) */}
                 <div className="dashboard-switcher-cards">
@@ -2647,41 +2600,6 @@ export default function App() {
                         </p>
                         <div className="dashboard-nav-card-meta">
                           <span className="dashboard-nav-meta-tag">{facultyClients.length} Assigned Colleges</span>
-                          {false && (
-                            <span className="dashboard-nav-meta-link">
-                              Open ACG Dashboard <ArrowRight size={14} />
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {false && isPagePermitted('dashboard_training') && (
-                    <div
-                      className={`dashboard-nav-card ${dashboardTab === 'training' ? 'active' : ''}`}
-                      onClick={() => {
-                        setDashboardTab('training');
-                      }}
-                    >
-                      <div className="dashboard-nav-card-icon" style={{ background: 'linear-gradient(135deg, #f5f3ff, #ede9fe)', color: '#7c3aed' }}>
-                        <GraduationCap size={26} />
-                      </div>
-                      <div className="dashboard-nav-card-info">
-                        <div className="dashboard-nav-card-header">
-                          <h3>Training Dashboard</h3>
-                          <span className="dashboard-card-status-pill">
-                            {dashboardTab === 'training' ? 'Active View' : 'Switch'}
-                          </span>
-                        </div>
-                        <p className="dashboard-nav-card-desc">
-                          Offline &amp; online sessions, student strength, attendees count &amp; trainer metrics
-                        </p>
-                        <div className="dashboard-nav-card-meta">
-                          <span className="dashboard-nav-meta-tag">{trainingCoursesCount} Training Courses</span>
-                          <span className="dashboard-nav-meta-link">
-                            Open Training Dashboard <ArrowRight size={14} />
-                          </span>
                         </div>
                       </div>
                     </div>
@@ -2846,23 +2764,16 @@ export default function App() {
               <section className="faculty-panel">
                 <div className="page-head">
                   <div>
-                    <h2>{isAO ? 'Training & Attendance' : 'Training Details & Attendance'}</h2>
+                    <h2>Training Details &amp; Attendance</h2>
                     <p className="muted">
-                      {isAO
-                        ? 'Direct student attendance marking, individual percentage tracking, and training schedules.'
-                        : 'Online & Offline training offered to client colleges. View, search, export to Excel, or mark attendance.'}
-                      {isAO && permittedColleges.length > 0 && (
-                        <span style={{ display: 'inline-block', marginLeft: '0.5rem', color: 'var(--primary)', fontWeight: 600 }}>
-                          (Mapped College: {permittedColleges.join(', ')})
-                        </span>
-                      )}
+                      Online &amp; Offline training offered to client colleges. View, search, export to Excel, or mark attendance.
                     </p>
                   </div>
                 </div>
 
                 <TrainingTable
-                  trainingDetails={isAO ? aoTrainingDetails : portalData.trainingDetails}
-                  allColleges={isAO ? permittedColleges : allColleges}
+                  trainingDetails={portalData.trainingDetails}
+                  allColleges={allColleges}
                   collegeTrainings={portalData.collegeTrainings || []}
                   trainers={(portalData.users || [])
                     .filter((u) => u.role === 'trainer')
@@ -2873,7 +2784,7 @@ export default function App() {
                     }))}
                   users={portalData.users || []}
                   currentUser={currentUser}
-                  students={isAO ? aoStudents : (portalData.students || [])}
+                  students={portalData.students || []}
                   studentBatches={portalData.studentBatches || []}
                   onSaveTraining={handleSaveTraining}
                   onBulkSaveTraining={handleBulkSaveTraining}

@@ -89,33 +89,6 @@ CREATE TABLE IF NOT EXISTS `grievance_resolutions` (
   INDEX `idx_griev_client_date` (`client_name`, `report_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 6. TRAINING DETAILS TABLE (Online & Offline Offerings + Attendance & AO Timing)
-CREATE TABLE IF NOT EXISTS `training_details` (
-  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
-  `training_type` ENUM('online', 'offline') NOT NULL DEFAULT 'online',
-  `duration` VARCHAR(80) NOT NULL DEFAULT '',
-  `start_date` VARCHAR(30) NULL DEFAULT '',
-  `end_date` VARCHAR(30) NULL DEFAULT '',
-  `time` VARCHAR(80) NOT NULL DEFAULT '',
-  `college_name` VARCHAR(120) NOT NULL,
-  `year` VARCHAR(60) NOT NULL DEFAULT '',
-  `sem` VARCHAR(50) NULL DEFAULT '',
-  `training` VARCHAR(255) NOT NULL,
-  `strength` VARCHAR(40) NOT NULL DEFAULT '',
-  `trainer` VARCHAR(120) NOT NULL DEFAULT '',
-  `attendance` LONGTEXT NULL,
-  `assigned_ao_id` VARCHAR(100) NULL DEFAULT '',
-  `assigned_ao_name` VARCHAR(150) NULL DEFAULT '',
-  `attendance_deadline_date` VARCHAR(50) NULL DEFAULT '',
-  `attendance_end_date` VARCHAR(50) NULL DEFAULT '',
-  `attendance_deadline_time` VARCHAR(50) NULL DEFAULT '',
-  `extension_requests` JSON NULL,
-  `timing_history` JSON NULL,
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX `idx_training_type` (`training_type`),
-  INDEX `idx_college_name` (`college_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 -- 7. COLLEGE VISITS TABLE (Our Faculty & Other Faculty Visits)
 CREATE TABLE IF NOT EXISTS `college_visits` (
   `id` VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -132,77 +105,6 @@ CREATE TABLE IF NOT EXISTS `college_visits` (
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_visit_type` (`visit_type`),
   INDEX `idx_college_name` (`college_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 8. TRAINING PROGRAMS CATALOG (Master list of all courses offered)
-CREATE TABLE IF NOT EXISTS `training_programs` (
-  `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `name` VARCHAR(255) NOT NULL UNIQUE,
-  `syllabus_name` VARCHAR(255) NULL,
-  `syllabus_url` LONGTEXT NULL,
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX `idx_program_name` (`name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 9. COLLEGE TRAININGS TABLE (Mapped training programs for each client college)
-CREATE TABLE IF NOT EXISTS `college_trainings` (
-  `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `college_name` VARCHAR(120) NOT NULL,
-  `training_name` VARCHAR(255) NOT NULL,
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY `uniq_col_train` (`college_name`, `training_name`),
-  INDEX `idx_col` (`college_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 10. TRAINERS DIRECTORY
-CREATE TABLE IF NOT EXISTS `trainers` (
-  `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `name` VARCHAR(120) NOT NULL UNIQUE,
-  `expertise` VARCHAR(255) NOT NULL DEFAULT '',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 11. STUDENTS DIRECTORY
-CREATE TABLE IF NOT EXISTS `students` (
-  `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `college_name` VARCHAR(120) NOT NULL,
-  `year` VARCHAR(50) NOT NULL,
-  `sem` VARCHAR(30) NULL DEFAULT '',
-  `batch` VARCHAR(40) NULL DEFAULT '',
-  `department` VARCHAR(100) NOT NULL,
-  `register_no` VARCHAR(60) NULL DEFAULT '',
-  `student_name` VARCHAR(120) NOT NULL,
-  `email` VARCHAR(120) NULL DEFAULT '',
-  `phone` VARCHAR(30) NULL DEFAULT '',
-  `status` VARCHAR(20) NOT NULL DEFAULT 'active',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX `idx_col_yr_dept` (`college_name`, `year`, `department`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 11B. STUDENT YEAR & SEMESTER PROMOTION HISTORY
-CREATE TABLE IF NOT EXISTS `student_promotions` (
-  `id` VARCHAR(150) NOT NULL PRIMARY KEY,
-  `college_name` VARCHAR(120) NOT NULL,
-  `mode` VARCHAR(30) NOT NULL DEFAULT 'semester',
-  `from_year` VARCHAR(50) NOT NULL DEFAULT '',
-  `from_sem` VARCHAR(30) NOT NULL DEFAULT '',
-  `to_year` VARCHAR(50) NOT NULL DEFAULT '',
-  `to_sem` VARCHAR(30) NOT NULL DEFAULT '',
-  `student_count` INT NOT NULL DEFAULT 0,
-  `promoted_by` VARCHAR(150) NOT NULL DEFAULT '',
-  `notes` VARCHAR(255) NOT NULL DEFAULT '',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX `idx_promo_college` (`college_name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 12. TRAINING SCHEDULE DOCUMENTS
-CREATE TABLE IF NOT EXISTS `training_schedule` (
-  `id` VARCHAR(150) NOT NULL PRIMARY KEY,
-  `client_name` VARCHAR(150) NULL DEFAULT '',
-  `title` VARCHAR(255) NOT NULL DEFAULT 'Training Schedule',
-  `content` LONGTEXT NULL,
-  `updated_by` VARCHAR(150) NULL DEFAULT '',
-  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 13. PERSONAL VISIT NOTES
@@ -270,13 +172,6 @@ CREATE TABLE IF NOT EXISTS `easy_navigator_tables` (
   `sort_order` INT NOT NULL DEFAULT 0,
   `updated_by` VARCHAR(150) NULL DEFAULT '',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 18. STUDENT BATCHES (Standardized batch options like 2025-2029)
-CREATE TABLE IF NOT EXISTS `student_batches` (
-  `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `name` VARCHAR(40) NOT NULL UNIQUE,
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 19. CALL LOGS (College Visits -> Call History)

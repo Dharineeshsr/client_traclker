@@ -1,4 +1,5 @@
 const { pool, dbConfig, useTiDB } = require("../config/db");
+const { signAuthToken, sanitizeUser } = require("../middleware/auth");
 const {
   DRIVE_META_SELECT,
   ensureDefaultClientFolders,
@@ -85,21 +86,64 @@ async function postAuthGoogle(req, res) {
     }
 
     const matched = rows[0];
+    const safeUser = sanitizeUser({
+      ...matched,
+      avatar: matched.avatar || tokenInfo.picture || null,
+    });
+    const token = signAuthToken(safeUser);
     res.json({
       ok: true,
-      user: {
-        ...matched,
-        avatar: matched.avatar || tokenInfo.picture || null,
-        clients: (matched.clients || "").split(",").map((s) => s.trim()).filter(Boolean)
-      }
+      token,
+      user: safeUser,
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: "Google verification failed: " + err.message });
   }
 }
 
+async function postAuthLogin(req, res) {
+  const { identifier, password } = req.body || {};
+  if (!identifier || !password) {
+    return res.status(400).json({ ok: false, error: "Username/email and password are required" });
+  }
+
+  const term = String(identifier).trim().toLowerCase();
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, role, name, first_name AS firstName, last_name AS lastName, username, email, phone, password, department, dob, gender, avatar, clients
+       FROM users
+       WHERE LOWER(TRIM(username)) = ? OR LOWER(TRIM(email)) = ?
+       LIMIT 1`,
+      [term, term]
+    );
+
+    if (!rows || rows.length === 0 || rows[0].password !== password) {
+      return res.status(401).json({
+        ok: false,
+        error: "Invalid credentials. Check username/email or password.",
+      });
+    }
+
+    const safeUser = sanitizeUser(rows[0]);
+    const token = signAuthToken(safeUser);
+    res.json({
+      ok: true,
+      token,
+      user: safeUser,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: "Login failed: " + err.message });
+  }
+}
+
+function getAuthMe(req, res) {
+  res.json({ ok: true, user: req.user });
+}
+
 module.exports = {
   getHealth,
   getAuthGoogleConfig,
   postAuthGoogle,
+  postAuthLogin,
+  getAuthMe,
 };

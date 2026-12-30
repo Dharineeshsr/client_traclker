@@ -132,17 +132,12 @@ export const DEFAULT_ROLE_PAGES = {
     ['training', ['read']],
     ['training_online', ['read']],
     ['training_offline', ['read']]
-  ]),
-  ao: buildCrudList([
-    ['training', ['create', 'read', 'update']],
-    ['training_mark', ['create', 'read', 'update']]
   ])
 };
 
 export const SYSTEM_ROLES = [
   { id: 'admin', label: 'Admin', desc: 'Full system privileges & management control.' },
-  { id: 'coordinator', label: 'Co-ordinator', desc: 'Client relations, academic coordination, and reporting.' },
-  { id: 'trainer', label: 'Trainer', desc: 'Session training delivery and training dashboards.' }
+  { id: 'coordinator', label: 'Co-ordinator', desc: 'Client relations, academic coordination, and reporting.' }
 ];
 
 export function normalizeRolePermsToCrud(list, fallback = []) {

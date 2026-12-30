@@ -152,8 +152,8 @@ async function getTodaySummary(req, res) {
                 rc.act_y4_status AS actY4Status, rc.act_y4_remarks AS actY4Remarks,
                 rc.calendar_status AS calendarStatus, rc.calendar_remarks AS calendarRemarks,
                 rc.grievance_status AS grievanceStatus, rc.grievance AS grievance
-         FROM reports r
-         INNER JOIN report_clients rc ON rc.report_id = r.id
+         FROM acg_entry r
+         INNER JOIN acg_details rc ON rc.report_id = r.id
          LEFT JOIN users u ON u.id = r.faculty_id
          WHERE DATE(r.report_date) = ?
          ORDER BY r.updated_at DESC, rc.client_name ASC`,
@@ -176,13 +176,19 @@ async function getTodaySummary(req, res) {
         [targetDate]
       ),
       pool.query(
-        `SELECT id, visit_type AS visitType, start_date AS startDate, end_date AS endDate,
+        `SELECT id, 'other_faculty' AS visitType, start_date AS startDate, end_date AS endDate,
                 duration, college_name AS collegeName, training, strength, details,
                 document_name AS documentName, document_url AS documentUrl
-         FROM college_visits
+         FROM inbound_visits
          WHERE start_date <= ? AND (end_date IS NULL OR end_date = '' OR end_date >= ?)
-         ORDER BY start_date ASC, college_name ASC`,
-        [targetDate, targetDate]
+         UNION ALL
+         SELECT id, 'our_faculty' AS visitType, start_date AS startDate, end_date AS endDate,
+                duration, college_name AS collegeName, training, strength, details,
+                document_name AS documentName, document_url AS documentUrl
+         FROM outbound_visits
+         WHERE start_date <= ? AND (end_date IS NULL OR end_date = '' OR end_date >= ?)
+         ORDER BY startDate ASC, collegeName ASC`,
+        [targetDate, targetDate, targetDate, targetDate]
       ),
       pool.query(
         `SELECT client_name AS clientName, year,
@@ -191,7 +197,7 @@ async function getTodaySummary(req, res) {
                 ip1_redeemed AS ip1Redeemed,
                 ip2_redeemed AS ip2Redeemed,
                 remarks, updated_at AS updatedAt
-         FROM client_rewards
+         FROM redemption
          WHERE DATE(ip1_redemption_date) = ? OR DATE(ip2_redemption_date) = ?
          ORDER BY client_name ASC, year ASC`,
         [targetDate, targetDate]
